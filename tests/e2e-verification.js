@@ -10,6 +10,7 @@ if (app && typeof app.setName === 'function') {
   } catch (e) {}
 }
 if (app && app.commandLine) {
+  app.commandLine.appendSwitch('use-mock-keychain'); // never touch the real Keychain from a test
   app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
   app.commandLine.appendSwitch('disable-gpu-program-cache');
 }
@@ -201,9 +202,16 @@ app.whenReady().then(async () => {
     // TEST 15: Window Fullscreen & Control APIs
     // ----------------------------------------------------
     const isFsBefore = win.isFullScreen();
+    // macOS animates both ways and ignores a second request until the first is done
+    const settle = async (want) => {
+      for (let i = 0; i < 100 && win.isFullScreen() !== want; i++) await new Promise(r => setTimeout(r, 50));
+      if (process.platform === 'darwin') await new Promise(r => setTimeout(r, 1000));
+    };
     win.setFullScreen(true);
+    await settle(true);
     reportTest('Fullscreen mode toggled on', win.isFullScreen() === true);
     win.setFullScreen(isFsBefore);
+    await settle(isFsBefore);
     reportTest('Fullscreen mode restored to original state', win.isFullScreen() === isFsBefore);
 
     // ----------------------------------------------------

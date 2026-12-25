@@ -7,16 +7,18 @@ const SettingsManager = {
     container.innerHTML = `
       <div class="settings-container">
         <div class="settings-sidebar">
-          <div class="settings-nav-item ${this.activeSection === 'general' ? 'active' : ''}" data-sec="general">⚙️ General</div>
-          <div class="settings-nav-item ${this.activeSection === 'appearance' ? 'active' : ''}" data-sec="appearance">🎨 Appearance</div>
-          <div class="settings-nav-item ${this.activeSection === 'search' ? 'active' : ''}" data-sec="search">🔍 Search Engine</div>
-          <div class="settings-nav-item ${this.activeSection === 'shields' ? 'active' : ''}" data-sec="shields">🛡️ AETHER Shield</div>
-          <div class="settings-nav-item ${this.activeSection === 'performance' ? 'active' : ''}" data-sec="performance">⚡ Performance &amp; Memory</div>
-          <div class="settings-nav-item ${this.activeSection === 'ai' ? 'active' : ''}" data-sec="ai">✨ AETHER Intelligence</div>
-          <div class="settings-nav-item ${this.activeSection === 'privacy' ? 'active' : ''}" data-sec="privacy">🔒 Privacy &amp; Security</div>
-          <div class="settings-nav-item ${this.activeSection === 'downloads' ? 'active' : ''}" data-sec="downloads">📥 Downloads</div>
-          <div class="settings-nav-item ${this.activeSection === 'permissions' ? 'active' : ''}" data-sec="permissions">🔑 Permissions</div>
-          <div class="settings-nav-item ${this.activeSection === 'about' ? 'active' : ''}" data-sec="about">ℹ️ About AETHER</div>
+          <div class="settings-nav-item ${this.activeSection === 'general' ? 'active' : ''}" data-sec="general">General</div>
+          <div class="settings-nav-item ${this.activeSection === 'appearance' ? 'active' : ''}" data-sec="appearance">Appearance</div>
+          <div class="settings-nav-item ${this.activeSection === 'search' ? 'active' : ''}" data-sec="search">Search Engine</div>
+          <div class="settings-nav-item ${this.activeSection === 'shields' ? 'active' : ''}" data-sec="shields">AETHER Shield</div>
+          <div class="settings-nav-item ${this.activeSection === 'performance' ? 'active' : ''}" data-sec="performance">Performance &amp; Memory</div>
+          <div class="settings-nav-item ${this.activeSection === 'ai' ? 'active' : ''}" data-sec="ai">AETHER Intelligence</div>
+          <div class="settings-nav-item ${this.activeSection === 'connections' ? 'active' : ''}" data-sec="connections">AI Connections</div>
+          <div class="settings-nav-item ${this.activeSection === 'extensions' ? 'active' : ''}" data-sec="extensions">Extensions</div>
+          <div class="settings-nav-item ${this.activeSection === 'privacy' ? 'active' : ''}" data-sec="privacy">Privacy &amp; Security</div>
+          <div class="settings-nav-item ${this.activeSection === 'downloads' ? 'active' : ''}" data-sec="downloads">Downloads</div>
+          <div class="settings-nav-item ${this.activeSection === 'permissions' ? 'active' : ''}" data-sec="permissions">Permissions</div>
+          <div class="settings-nav-item ${this.activeSection === 'about' ? 'active' : ''}" data-sec="about">About AETHER</div>
         </div>
 
         <div class="settings-content" id="settings-content-pane">
@@ -184,14 +186,10 @@ const SettingsManager = {
             <div class="settings-card">
               <div class="settings-card-info">
                 <span class="settings-card-title">Default Search Provider</span>
-                <span class="settings-card-desc">Used when entering search queries into the address bar.</span>
+                <span class="settings-card-desc">Used by the address bar and the new tab page.</span>
               </div>
               <select id="setting-search-engine" class="settings-select">
-                <option value="google" ${(!s.searchEngine || s.searchEngine === 'google') ? 'selected' : ''}>Google</option>
-                <option value="duckduckgo" ${s.searchEngine === 'duckduckgo' ? 'selected' : ''}>DuckDuckGo (Anti-Tracking)</option>
-                <option value="bing" ${s.searchEngine === 'bing' ? 'selected' : ''}>Bing (Microsoft)</option>
-                <option value="yahoo" ${s.searchEngine === 'yahoo' ? 'selected' : ''}>Yahoo</option>
-                <option value="ecosia" ${s.searchEngine === 'ecosia' ? 'selected' : ''}>Ecosia (Eco)</option>
+                ${SearchEngines.optionsHtml(s.searchEngine)}
                 <option value="custom" ${s.searchEngine === 'custom' ? 'selected' : ''}>Custom URL</option>
               </select>
             </div>
@@ -207,12 +205,20 @@ const SettingsManager = {
             <div class="settings-card">
               <div class="settings-card-info">
                 <span class="settings-card-title">Search Suggestions</span>
-                <span class="settings-card-desc">Show matching bookmarks, history, and search suggestions as you type.</span>
+                <span class="settings-card-desc">Show live suggestions from your search engine as you type. What you type is sent to that engine only, and never from a private window.</span>
               </div>
               <label class="toggle-switch">
                 <input type="checkbox" id="setting-search-suggestions" ${s.searchSuggestions !== false ? 'checked' : ''} />
                 <span class="toggle-slider"></span>
               </label>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-info">
+                <span class="settings-card-title">Search Shortcuts</span>
+                <span class="settings-card-desc">Type a shortcut and a space to search there once, for example <code>!w Kolkata</code>.</span>
+                <div class="engine-shortcuts">${[...SearchEngines.ENGINES, ...SearchEngines.SITES].map(e => `<span><code>!${e.keywords[0]}</code> ${e.name}</span>`).join('')}</div>
+              </div>
             </div>
           </div>
         `;
@@ -221,7 +227,7 @@ const SettingsManager = {
         const shieldsMode = s.shieldsMode || 'standard';
         return `
           <div class="settings-section">
-            <h3 class="settings-section-title">🛡️ AETHER Shield (Zero-Telemetry Privacy Engine)</h3>
+            <h3 class="settings-section-title">AETHER Shield </h3>
             <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
               AETHER Shield blocks intrusive ads, trackers, video prerolls, fingerprinting scripts, and cookie banners automatically with zero telemetry.
             </p>
@@ -238,15 +244,17 @@ const SettingsManager = {
               </label>
             </div>
 
+            <div id="filter-lists-box"></div>
+
             <!-- Shield Mode -->
             <div class="settings-card">
               <div class="settings-card-info">
                 <span class="settings-card-title">Ad &amp; Tracker Blocking Level</span>
-                <span class="settings-card-desc">Choose between standard balanced blocking or aggressive Brave-grade protection.</span>
+                <span class="settings-card-desc">Choose between standard balanced blocking or aggressive blocking, which can break some sites.</span>
               </div>
               <select id="setting-shields-mode" class="settings-select">
                 <option value="standard" ${shieldsMode === 'standard' ? 'selected' : ''}>Standard Protection (Recommended)</option>
-                <option value="aggressive" ${shieldsMode === 'aggressive' ? 'selected' : ''}>Aggressive Protection (Brave Shields Level)</option>
+                <option value="aggressive" ${shieldsMode === 'aggressive' ? 'selected' : ''}>Aggressive (also blocks third-party cookies)</option>
               </select>
             </div>
 
@@ -262,10 +270,10 @@ const SettingsManager = {
               </label>
             </div>
 
-            <!-- Brave De-AMP Engine -->
+            <!-- Skip AMP Pages -->
             <div class="settings-card">
               <div class="settings-card-info">
-                <span class="settings-card-title">Brave De-AMP Engine</span>
+                <span class="settings-card-title">Skip AMP Pages</span>
                 <span class="settings-card-desc">Automatically bypass Google AMP wrapper pages and redirect directly to original publisher websites.</span>
               </div>
               <label class="toggle-switch">
@@ -327,9 +335,9 @@ const SettingsManager = {
       case 'performance':
         return `
           <div class="settings-section">
-            <h3 class="settings-section-title">⚡ Performance &amp; Memory Saver</h3>
+            <h3 class="settings-section-title">Performance &amp; Memory Saver</h3>
             <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
-              Keep your PC fast and responsive by putting inactive tabs to sleep and managing background system resources.
+              Keep your computer fast and responsive by putting inactive tabs to sleep and managing background system resources.
             </p>
 
             <div class="settings-card">
@@ -380,8 +388,22 @@ const SettingsManager = {
       case 'privacy':
         return `
           <div class="settings-section">
-            <h3 class="settings-section-title">🔒 Privacy &amp; Security</h3>
+            <h3 class="settings-section-title">Privacy &amp; Security</h3>
             
+            <div class="settings-card">
+              <div class="settings-card-info">
+                <span class="settings-card-title">Saved Passwords</span>
+                <span class="settings-card-desc">Offer to save passwords when you sign in. To fill one in, click the person icon in the address bar.</span>
+              </div>
+              <div class="connect-actions">
+                <button class="btn-secondary" id="setting-open-vault">Show passwords</button>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-offer-passwords" ${s.offerPasswords !== false ? 'checked' : ''} />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
             <div class="settings-card">
               <div class="settings-card-info">
                 <span class="settings-card-title">Clear Browsing Data</span>
@@ -469,7 +491,7 @@ const SettingsManager = {
         const aiProvider = s.aiProvider || 'builtin';
         return `
           <div class="settings-section">
-            <h3 class="settings-section-title">✨ AETHER Intelligence</h3>
+            <h3 class="settings-section-title">AETHER Intelligence</h3>
             <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
               Configure your built-in AI assistant, choose your intelligence provider, or connect Google Gemini or OpenAI.
             </p>
@@ -490,10 +512,11 @@ const SettingsManager = {
             <div class="settings-card ${aiProvider === 'builtin' ? 'hidden' : ''}" id="ai-apikey-card">
               <div class="settings-card-info">
                 <span class="settings-card-title">API Key</span>
-                <span class="settings-card-desc">Your secret API key (stored securely locally on your device).</span>
+                <span class="settings-card-desc">Your secret API key (encrypted with your system keychain).</span>
               </div>
               <div style="display:flex;align-items:center;gap:8px;">
-                <input type="password" id="setting-ai-apikey" class="settings-input" style="width:240px;" placeholder="Paste API Key here..." value="${Utils.escapeHtml(s.aiApiKey || '')}" />
+                <input type="password" id="setting-ai-apikey" class="settings-input" style="width:240px;" placeholder="${s.aiApiKeySaved ? 'Saved. Paste a new key to replace it' : 'Paste your key'}" />
+                <button class="btn-secondary ${s.aiApiKeySaved ? '' : 'hidden'}" id="ai-apikey-remove-btn" style="padding:6px 12px;font-size:12px;">Remove</button>
                 <button class="btn-secondary" id="ai-apikey-toggle-btn" style="padding:6px 12px;font-size:12px;cursor:pointer;">Show</button>
               </div>
             </div>
@@ -539,9 +562,8 @@ const SettingsManager = {
                 <span class="settings-card-desc">Prompt before allowing websites to access recording devices.</span>
               </div>
               <select id="perm-default-media" class="settings-select">
-                <option value="ask" selected>Always Ask (Recommended)</option>
-                <option value="allow">Allow Automatically</option>
-                <option value="block">Block Automatically</option>
+                <option value="ask">Ask each site</option>
+                <option value="block" ${s.permMedia === 'block' ? 'selected' : ''}>Block all sites</option>
               </select>
             </div>
 
@@ -551,9 +573,8 @@ const SettingsManager = {
                 <span class="settings-card-desc">Prompt before sharing your approximate physical location.</span>
               </div>
               <select id="perm-default-geo" class="settings-select">
-                <option value="ask" selected>Always Ask (Recommended)</option>
-                <option value="allow">Allow Automatically</option>
-                <option value="block">Block Automatically</option>
+                <option value="ask">Ask each site</option>
+                <option value="block" ${s.permGeo === 'block' ? 'selected' : ''}>Block all sites</option>
               </select>
             </div>
 
@@ -563,9 +584,8 @@ const SettingsManager = {
                 <span class="settings-card-desc">Allow or block push notifications from web applications.</span>
               </div>
               <select id="perm-default-notif" class="settings-select">
-                <option value="ask" selected>Always Ask (Recommended)</option>
-                <option value="allow">Allow Automatically</option>
-                <option value="block">Block Automatically</option>
+                <option value="ask">Ask each site</option>
+                <option value="block" ${s.permNotif === 'block' ? 'selected' : ''}>Block all sites</option>
               </select>
             </div>
 
@@ -575,8 +595,8 @@ const SettingsManager = {
                 <span class="settings-card-desc">Prevent sites from opening unauthorized new tabs.</span>
               </div>
               <select id="perm-default-popups" class="settings-select">
-                <option value="block" selected>Block (Recommended)</option>
-                <option value="allow">Allow</option>
+                <option value="block">Block (Recommended)</option>
+                <option value="allow" ${s.blockPopups === false ? 'selected' : ''}>Allow</option>
               </select>
             </div>
 
@@ -627,17 +647,16 @@ const SettingsManager = {
                   </div>
                   <div>
                     <h4 style="font-size:18px;font-weight:800;color:var(--text-primary);letter-spacing:1px;">AETHER Browser</h4>
-                    <p style="font-size:12px;color:var(--cyan-accent, #35D8F2);font-weight:600;">Explore Without Limits &bull; Version 0.1.0 (Official Release)</p>
+                    <p style="font-size:12px;color:var(--cyan-accent, #35D8F2);font-weight:600;"><span id="about-version"></span></p>
                   </div>
                 </div>
                 <p style="font-size:13px;color:var(--text-secondary);line-height:1.5;">
                   A premium, next-generation browser built on Chromium with native AETHER Shields ad/tracker protection, AETHER Intelligence sidebar, Tab Groups, and zero telemetry.
                 </p>
                 <div style="font-size:12px;color:var(--text-muted);display:grid;grid-template-columns:repeat(2, 1fr);gap:6px;background:var(--bg-tertiary);padding:10px;border-radius:8px;">
-                  <div><strong>Engine:</strong> Chromium 156.0.8078.96</div>
-                  <div><strong>Runtime:</strong> Electron 45.3.0 &amp; Node.js</div>
-                  <div><strong>Platform:</strong> Windows, macOS, Linux, Android, iOS</div>
-                  <div><strong>Shields:</strong> Active &amp; Up to date</div>
+                  <div><strong>Engine:</strong> <span id="about-engine"></span></div>
+                  <div><strong>Runtime:</strong> <span id="about-runtime"></span></div>
+                  <div><strong>Platform:</strong> <span id="about-platform"></span></div>
                 </div>
 
                 <!-- Check for Updates -->
@@ -649,7 +668,7 @@ const SettingsManager = {
             </div>
 
             <!-- Download Official Apps for All Platforms -->
-            <h4 style="margin:16px 0 10px;font-size:14px;color:var(--text-primary);font-weight:600;">Download AETHER Browser v0.1.0 for All Platforms</h4>
+            <h4 style="margin:16px 0 10px;font-size:14px;color:var(--text-primary);font-weight:600;">AETHER for your other devices</h4>
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;">
               
               <!-- Windows -->
@@ -749,6 +768,14 @@ const SettingsManager = {
 
   attachSectionListeners(pane) {
     if (!pane) return;
+    if (this.activeSection === 'connections') { ConnectSettings.renderAi(pane); return; }
+    if (this.activeSection === 'extensions') { ConnectSettings.renderExtensions(pane); return; }
+    const filterBox = pane.querySelector('#filter-lists-box');
+    if (filterBox) ConnectSettings.renderFilters(filterBox);
+    const offerPw = pane.querySelector('#setting-offer-passwords');
+    if (offerPw) offerPw.addEventListener('change', async e => { State.settings = await IpcClient.saveSettings({ offerPasswords: e.target.checked }); });
+    const vaultBtn = pane.querySelector('#setting-open-vault');
+    if (vaultBtn) vaultBtn.addEventListener('click', () => App.openPasswordsVault());
 
     // --- 1. General ---
     const startupSelect = pane.querySelector('#setting-startup');
@@ -792,12 +819,8 @@ const SettingsManager = {
     const defaultBrowserBtn = pane.querySelector('#btn-set-default-browser');
     if (defaultBrowserBtn) {
       defaultBrowserBtn.addEventListener('click', async () => {
-        defaultBrowserBtn.textContent = '✓ Default Browser Set';
-        defaultBrowserBtn.disabled = true;
-        setTimeout(() => {
-          defaultBrowserBtn.textContent = 'Set as Default';
-          defaultBrowserBtn.disabled = false;
-        }, 3000);
+        const result = await window.aetherAPI.app.setDefaultBrowser();
+        defaultBrowserBtn.textContent = result.ok ? 'Confirm in the system window' : result.error;
       });
     }
 
@@ -857,8 +880,8 @@ const SettingsManager = {
         const val = e.target.checked;
         localStorage.setItem('aether_vertical_tabs', val ? 'true' : 'false');
         State.settings = await IpcClient.saveSettings({ verticalTabs: val });
-        if (typeof TabManager !== 'undefined' && TabManager.toggleVerticalTabs) {
-          TabManager.toggleVerticalTabs(val);
+        if (typeof TabManager !== 'undefined' && TabManager.syncVerticalTabsLayout) {
+          TabManager.syncVerticalTabsLayout(val);
         }
       });
     }
@@ -884,7 +907,11 @@ const SettingsManager = {
     const customSearchInput = pane.querySelector('#setting-custom-search');
     if (customSearchInput) {
       customSearchInput.addEventListener('change', async (e) => {
-        State.settings = await IpcClient.saveSettings({ customSearchUrl: e.target.value.trim() });
+        const url = e.target.value.trim();
+        const ok = !url || SearchEngines.isValidTemplate(url);
+        customSearchInput.setCustomValidity(ok ? '' : 'Start with https:// and put %s where the search words go.');
+        customSearchInput.reportValidity();
+        if (ok) State.settings = await IpcClient.saveSettings({ customSearchUrl: url });
       });
     }
 
@@ -973,6 +1000,10 @@ const SettingsManager = {
     if (hwAccelToggle) {
       hwAccelToggle.addEventListener('change', async (e) => {
         State.settings = await IpcClient.saveSettings({ hardwareAcceleration: e.target.checked });
+        App.showModal('Restart needed', '<p>This change takes effect after a restart. Your tabs are kept only if "Restore tabs" is on.</p>', [
+          { label: 'Later', class: 'btn-secondary', click: () => App.closeModal() },
+          { label: 'Restart now', class: 'btn-primary', click: () => window.aetherAPI.app.relaunch() }
+        ]);
       });
     }
 
@@ -1004,6 +1035,13 @@ const SettingsManager = {
         }
       });
     }
+
+    const removeKeyBtn = pane.querySelector('#ai-apikey-remove-btn');
+    removeKeyBtn?.addEventListener('click', async () => {
+      State.settings = await IpcClient.saveSettings({ aiApiKey: '' });
+      removeKeyBtn.classList.add('hidden');
+      pane.querySelector('#setting-ai-apikey').placeholder = 'Paste your key';
+    });
 
     const aiApiKeyInput = pane.querySelector('#setting-ai-apikey');
     if (aiApiKeyInput) {
@@ -1155,7 +1193,7 @@ const SettingsManager = {
     if (openDlBtn) {
       openDlBtn.addEventListener('click', () => {
         const path = State.settings?.downloadPath || '';
-        IpcClient.showDownloadInFolder(path);
+        IpcClient.openDownloadDir();
       });
     }
 
@@ -1191,7 +1229,7 @@ const SettingsManager = {
     const permPopups = pane.querySelector('#perm-default-popups');
     if (permPopups) {
       permPopups.addEventListener('change', async (e) => {
-        State.settings = await IpcClient.saveSettings({ permPopups: e.target.value });
+        State.settings = await IpcClient.saveSettings({ blockPopups: e.target.value !== 'allow' });
       });
     }
 
@@ -1215,7 +1253,7 @@ const SettingsManager = {
                     <strong style="color:var(--text-primary);">${Utils.escapeHtml(origin)}</strong>: 
                     <span style="color:var(--text-muted);">${permKeys.map(k => `${k} (${originObj[k] ? 'Allowed' : 'Blocked'})`).join(', ')}</span>
                   </div>
-                  <button class="btn-secondary btn-revoke-perm" data-origin="${Utils.escapeHtml(origin)}" style="padding:2px 8px;font-size:11px;cursor:pointer;">Revoke</button>
+                  <button class="btn-secondary btn-revoke-perm" data-origin="${Utils.escapeHtml(origin)}" style="padding:2px 8px;font-size:11px;cursor:pointer;">Forget</button>
                 </div>
               `;
             }).join('')}
@@ -1224,7 +1262,7 @@ const SettingsManager = {
         sitePermsList.querySelectorAll('.btn-revoke-perm').forEach(btn => {
           btn.addEventListener('click', async () => {
             const org = btn.dataset.origin;
-            await IpcClient.setPermission(org, 'all', false);
+            await IpcClient.resetPermissions(org);
             btn.parentElement.remove();
           });
         });
@@ -1236,6 +1274,7 @@ const SettingsManager = {
     const resetAllPermsBtn = pane.querySelector('#btn-reset-all-perms');
     if (resetAllPermsBtn) {
       resetAllPermsBtn.addEventListener('click', async () => {
+        await IpcClient.resetPermissions();
         if (sitePermsList) {
           sitePermsList.innerHTML = '<span style="color:var(--text-muted);">All site permissions reset to default.</span>';
         }
@@ -1243,16 +1282,28 @@ const SettingsManager = {
     }
 
     // --- 10. About AETHER ---
+    if (pane.querySelector('#about-version')) {
+      window.aetherAPI.app.info().then(info => {
+        pane.querySelector('#about-version').textContent = `Version ${info.version}`;
+        pane.querySelector('#about-engine').textContent = `Chromium ${info.chromium}`;
+        pane.querySelector('#about-runtime').textContent = `Electron ${info.electron}`;
+        pane.querySelector('#about-platform').textContent = `${{ darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[info.platform] || info.platform} (${info.arch})`;
+      });
+    }
     const checkUpdatesBtn = pane.querySelector('#btn-check-updates');
     const updateStatusText = pane.querySelector('#update-status-text');
     if (checkUpdatesBtn && updateStatusText) {
       checkUpdatesBtn.addEventListener('click', () => {
         checkUpdatesBtn.disabled = true;
-        updateStatusText.innerHTML = '<span style="color:var(--accent);">Checking GitHub Release channel...</span>';
-        setTimeout(() => {
+        updateStatusText.textContent = 'Checking GitHub…';
+        window.aetherAPI.app.checkUpdates().then(r => {
           checkUpdatesBtn.disabled = false;
-          updateStatusText.innerHTML = '<span style="color:var(--success, #10B981);font-weight:600;">✓ AETHER Browser is up to date (Version 0.1.0)</span>';
-        }, 1200);
+          if (!r.ok) updateStatusText.textContent = r.error;
+          else if (r.newer) {
+            updateStatusText.innerHTML = `Version ${Utils.escapeHtml(r.latest)} is available. <a href="#" id="update-link">See the release</a>`;
+            pane.querySelector('#update-link').addEventListener('click', (e) => { e.preventDefault(); IpcClient.createTab(r.url); });
+          } else updateStatusText.textContent = `You have ${r.current}. ${r.latest ? `The newest release is ${r.latest}.` : 'There are no published releases.'}`;
+        });
       });
     }
   }

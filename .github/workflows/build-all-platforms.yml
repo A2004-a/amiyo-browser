@@ -21,15 +21,15 @@ jobs:
           - os: windows-latest
             target: win
             args: "--win --x64"
-            artifact-name: AMYIO-Browser-Windows-x64
+            artifact-name: AETHER-Browser-Windows-x64
           - os: macos-latest
             target: mac
             args: "--mac"
-            artifact-name: AMYIO-Browser-macOS
+            artifact-name: AETHER-Browser-macOS
           - os: ubuntu-latest
             target: linux
             args: "--linux --x64"
-            artifact-name: AMYIO-Browser-Linux-x64
+            artifact-name: AETHER-Browser-Linux-x64
 
     steps:
       - name: Checkout repository
@@ -71,10 +71,11 @@ jobs:
           if-no-files-found: ignore
 
       - name: Release Desktop Assets
+        if: startsWith(github.ref, 'refs/tags/v') # a push to main only builds
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: "AETHER Browser v0.1.0 (Windows, Mac, Linux, Android, iOS)"
+          tag_name: ${{ github.ref_name }}
+          name: "AETHER Browser ${{ github.ref_name }}"
           draft: false
           prerelease: false
           files: |
@@ -128,9 +129,10 @@ jobs:
           if-no-files-found: error
 
       - name: Release Android APK
+        if: startsWith(github.ref, 'refs/tags/v') # a push to main only builds
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
+          tag_name: ${{ github.ref_name }}
           draft: false
           prerelease: false
           files: output-apk/AETHER-Browser-v0.1.0-Android.apk
@@ -160,9 +162,10 @@ jobs:
           if-no-files-found: ignore
 
       - name: Release iOS IPA
+        if: startsWith(github.ref, 'refs/tags/v') # a push to main only builds
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
+          tag_name: ${{ github.ref_name }}
           draft: false
           prerelease: false
           files: output-ios/AETHER-Browser-v0.1.0-iOS.ipa

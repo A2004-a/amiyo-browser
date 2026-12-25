@@ -1,7 +1,11 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { app } = require('electron');
+const { app, safeStorage } = require('electron');
+const SearchEngines = require('../src/js/search-engines');
+
+const SECRET_SETTING = 'aiApiKey';
+
 
 class StorageManager {
   constructor() {
@@ -37,13 +41,29 @@ class StorageManager {
       hardwareAcceleration: true,
       blockPopups: true,
       doNotTrack: true,
-      vpnEnabled: false,
-      vpnLocation: 'optimal',
-      vpnKillSwitch: true,
-      vpnDnsLeakProtection: true,
-      vpnWebRtcProtection: true,
-      vpnAutoConnectPublicWifi: false,
-      vpnBypassList: ['localhost', '127.0.0.1', '*.local', '192.168.*', '10.*']
+      memorySaver: true,
+      sleepTimeout: '30',
+      shieldsEnabled: true,
+      shieldsMode: 'standard',
+      httpsUpgrades: true,
+      httpsOnly: false,
+      blockWebRtcLeak: true,
+      permMedia: 'ask',
+      permGeo: 'ask',
+      permNotif: 'ask',
+      filterLists: true,
+      dangerousSites: true,
+      offerPasswords: true,
+      neverSavePasswords: [],
+      extensions: [],
+      updateNotice: true,
+      mcpMode: 'off', // 'off' | 'read' | 'control'
+      mcpScripts: false,
+      proxyMode: 'off', // 'off' | 'tor' | 'custom'
+      proxyScheme: 'socks5',
+      proxyHost: '',
+      proxyPort: '',
+      proxyBypass: []
     };
 
     this.defaultBookmarks = [
@@ -82,7 +102,10 @@ class StorageManager {
     ];
 
     this.cache = {};
+    this.pendingWrites = new Map(); // file -> { timer, getData }
     this.init();
+    // Nothing queued may be lost, however the process ends
+    process.on('exit', () => this.flush());
   }
 
   get files() {
@@ -218,44 +241,108 @@ class StorageManager {
       co2SavedGrams: 0
     });
 
-    // Save defaults if files don't exist
-    this.saveSettings(this.cache.settings);
-    this.saveBookmarks(this.cache.bookmarks);
+    if (!fs.existsSync(this.files.settings)) this.saveSettings({});
+    if (!fs.existsSync(this.files.bookmarks)) this.saveBookmarks(this.cache.bookmarks);
   }
 
   readJson(filePath, defaultValue) {
+    let raw;
     try {
-      if (fs.existsSync(filePath)) {
-        const raw = fs.readFileSync(filePath, 'utf-8');
-        return JSON.parse(raw);
-      }
-      // Check if fallback seed file exists in bundled project data directory
-      const fileName = path.basename(filePath);
-      const bundledPath = path.join(__dirname, '..', 'data', fileName);
-      if (bundledPath !== filePath && fs.existsSync(bundledPath)) {
-        const raw = fs.readFileSync(bundledPath, 'utf-8');
-        return JSON.parse(raw);
-      }
+      raw = fs.readFileSync(filePath, 'utf-8');
     } catch (err) {
-      console.error(`Error reading ${filePath}:`, err);
+      if (err.code !== 'ENOENT') console.error(`Error reading ${filePath}:`, err.message);
+      return defaultValue;
     }
-    return defaultValue;
+    try {
+      const data = JSON.parse(raw);
+      return data === null && defaultValue !== null ? defaultValue : data;
+    } catch (err) {
+      // Keep the damaged file: it may be recoverable, and overwriting it would not be
+      const backup = `${filePath}.corrupt-${Date.now()}`;
+      try { fs.renameSync(filePath, backup); } catch (e) {}
+      console.error(`${path.basename(filePath)} was damaged. Kept a copy at ${backup}`);
+      return defaultValue;
+    }
   }
 
+  // Write to a temporary file, then rename, so a crash never leaves half a file.
   writeJson(filePath, data) {
+    const tmp = `${filePath}.tmp`;
     try {
       this.ensureDataDir();
-      fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+      fs.writeFileSync(tmp, JSON.stringify(data), { encoding: 'utf-8', mode: 0o600 });
+      fs.renameSync(tmp, filePath);
       return true;
     } catch (err) {
-      console.error(`Error writing ${filePath}:`, err);
+      console.error(`Error writing ${filePath}:`, err.message);
+      try { fs.unlinkSync(tmp); } catch (e) {}
       return false;
     }
   }
 
+  // For data that changes constantly (history, downloads): group bursts of changes.
+  writeSoon(filePath, getData, delay = 1500) {
+    if (this.pendingWrites.has(filePath)) return;
+    const timer = setTimeout(() => {
+      this.pendingWrites.delete(filePath);
+      this.writeJson(filePath, getData());
+    }, delay);
+    if (timer.unref) timer.unref();
+    this.pendingWrites.set(filePath, { timer, getData });
+  }
+
+  flush() {
+    for (const [filePath, { timer, getData }] of this.pendingWrites) {
+      clearTimeout(timer);
+      this.writeJson(filePath, getData());
+    }
+    this.pendingWrites.clear();
+  }
+
+  // --- Secrets: encrypted with the operating system keychain ---
+  // macOS can answer this with a Keychain dialog that blocks the app until the user
+  // responds, so call it only when there is a secret to read or write, never at startup.
+  canEncrypt() {
+    try {
+      return !!(safeStorage && app && app.isReady() && safeStorage.isEncryptionAvailable());
+    } catch (e) {
+      return false;
+    }
+  }
+
+  encrypt(text) {
+    return safeStorage.encryptString(String(text)).toString('base64');
+  }
+
+  decrypt(encoded) {
+    try {
+      return this.canEncrypt() ? safeStorage.decryptString(Buffer.from(encoded, 'base64')) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // Encrypts anything an older version left on disk as plain text.
+  migrateSecrets() {
+    const plain = this.cache.settings[SECRET_SETTING] || (this.cache.passwords || []).some(p => p.password);
+    if (!plain || !this.canEncrypt()) return;
+    if (this.cache.settings[SECRET_SETTING]) this.saveSettings({});
+    if ((this.cache.passwords || []).some(p => p.password)) {
+      this.cache.passwords = this.cache.passwords.map(p => this.sealPassword(p));
+      this.writeJson(this.files.passwords, this.cache.passwords);
+    }
+  }
+
+  sealPassword(entry) {
+    if (!entry.password || !this.canEncrypt()) return entry;
+    const { password, ...rest } = entry;
+    return { ...rest, passwordEnc: this.encrypt(password) };
+  }
+
   // --- Settings ---
   getSettings() {
-    const settings = { ...this.cache.settings };
+    const { aiApiKeyEnc, ...settings } = this.cache.settings;
+    settings.aiApiKeySaved = !!(settings.aiApiKey || aiApiKeyEnc);
     if (!settings.downloadPath) {
       try {
         if (app && typeof app.getPath === 'function') {
@@ -269,13 +356,31 @@ class StorageManager {
     return settings;
   }
 
+  getApiKey() {
+    const { aiApiKey, aiApiKeyEnc } = this.cache.settings;
+    if (aiApiKey || !aiApiKeyEnc) return aiApiKey || '';
+    if (!this._apiKey) this._apiKey = this.decrypt(aiApiKeyEnc);
+    return this._apiKey;
+  }
+
   saveSettings(newSettings) {
     if (newSettings && newSettings.homepage === 'amiyo://newtab') {
       newSettings.homepage = 'aether://newtab';
     }
-    this.cache.settings = { ...this.cache.settings, ...newSettings };
-    this.writeJson(this.files.settings, this.cache.settings);
-    return this.cache.settings;
+    const merged = { ...this.cache.settings, ...newSettings };
+    delete merged.aiApiKeySaved;
+    if (newSettings && newSettings[SECRET_SETTING] !== undefined) {
+      delete merged.aiApiKeyEnc;
+      this._apiKey = undefined;
+    }
+    if (merged[SECRET_SETTING] && this.canEncrypt()) {
+      this._apiKey = merged[SECRET_SETTING];
+      merged.aiApiKeyEnc = this.encrypt(merged[SECRET_SETTING]);
+      delete merged[SECRET_SETTING];
+    }
+    this.cache.settings = merged;
+    this.writeJson(this.files.settings, merged);
+    return this.getSettings();
   }
 
   // --- Bookmarks ---
@@ -334,6 +439,15 @@ class StorageManager {
     if (!entry.url || entry.url.startsWith('amiyo://') || entry.url.startsWith('aether://') || entry.isPrivate) {
       return null;
     }
+    // Reloading or revisiting the page you were just on is one entry, not several
+    const last = this.cache.history[0];
+    if (last && last.url === entry.url && Date.now() - last.timestamp < 1800000) {
+      if (entry.title && entry.title !== entry.url) last.title = entry.title;
+      if (entry.favicon) last.favicon = entry.favicon;
+      last.timestamp = Date.now();
+      this.saveHistorySoon();
+      return last;
+    }
     const item = {
       id: `hist_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       title: entry.title || entry.url,
@@ -346,8 +460,20 @@ class StorageManager {
     if (this.cache.history.length > 20000) {
       this.cache.history.pop();
     }
-    this.writeJson(this.files.history, this.cache.history);
+    this.saveHistorySoon();
     return item;
+  }
+
+  saveHistorySoon() {
+    this.writeSoon(this.files.history, () => this.cache.history, 2000);
+  }
+
+  // The title and icon arrive after the page starts loading
+  updateHistoryItem(id, updates) {
+    const item = this.cache.history.slice(0, 200).find(h => h.id === id);
+    if (!item) return;
+    Object.assign(item, updates);
+    this.saveHistorySoon();
   }
 
   deleteHistoryItem(id) {
@@ -357,19 +483,10 @@ class StorageManager {
   }
 
   clearHistory(range = 'all') {
-    const now = Date.now();
-    if (range === 'hour') {
-      const oneHourAgo = now - 3600 * 1000;
-      this.cache.history = this.cache.history.filter(h => h.timestamp < oneHourAgo);
-    } else if (range === 'today') {
-      const startOfDay = new Date().setHours(0, 0, 0, 0);
-      this.cache.history = this.cache.history.filter(h => h.timestamp < startOfDay);
-    } else if (range === 'week') {
-      const oneWeekAgo = now - 7 * 24 * 3600 * 1000;
-      this.cache.history = this.cache.history.filter(h => h.timestamp < oneWeekAgo);
-    } else {
-      this.cache.history = [];
-    }
+    const hours = { hour: 1, today: 24, week: 24 * 7, month: 24 * 28 }[range];
+    if (!hours && range !== 'all') return false; // unknown range: never guess "everything"
+    const cutoff = hours ? Date.now() - hours * 3600 * 1000 : 0;
+    this.cache.history = hours ? this.cache.history.filter(h => h.timestamp < cutoff) : [];
     this.writeJson(this.files.history, this.cache.history);
     return true;
   }
@@ -385,8 +502,9 @@ class StorageManager {
       this.cache.downloads[idx] = { ...this.cache.downloads[idx], ...item };
     } else {
       this.cache.downloads.unshift(item);
+      this.cache.downloads.length = Math.min(this.cache.downloads.length, 500);
     }
-    this.writeJson(this.files.downloads, this.cache.downloads);
+    this.writeSoon(this.files.downloads, () => this.cache.downloads);
     return item;
   }
 
@@ -410,11 +528,18 @@ class StorageManager {
     return this.cache.permissions;
   }
 
+  removePermissions(origin = null) {
+    if (origin) delete this.cache.permissions[origin];
+    else this.cache.permissions = {};
+    this.writeJson(this.files.permissions, this.cache.permissions);
+    return this.getPermissions();
+  }
+
   // --- Session Restore ---
   saveSession(tabs) {
     if (!Array.isArray(tabs)) return false;
     const sessionData = tabs
-      .filter(t => t.url && t.url !== 'amiyo://newtab' && t.url !== 'aether://newtab')
+      .filter(t => !t.ai && t.url && t.url !== 'amiyo://newtab' && t.url !== 'aether://newtab')
       .map(t => ({
         url: t.url,
         title: t.title || 'Tab',
@@ -499,7 +624,7 @@ class StorageManager {
 
   // --- Passwords / Credentials Vault ---
   getPasswords() {
-    return [...(this.cache.passwords || [])];
+    return (this.cache.passwords || []).map(({ passwordEnc, ...p }) => (passwordEnc ? { ...p, password: this.decrypt(passwordEnc) } : p));
   }
 
   savePassword(entry) {
@@ -516,9 +641,9 @@ class StorageManager {
       updatedAt: Date.now()
     };
     if (existingIdx !== -1) {
-      passwords[existingIdx] = item;
+      passwords[existingIdx] = this.sealPassword(item);
     } else {
-      passwords.unshift(item);
+      passwords.unshift(this.sealPassword(item));
     }
     this.cache.passwords = passwords;
     this.writeJson(this.files.passwords, passwords);
@@ -538,7 +663,7 @@ class StorageManager {
   }
 
   addCustomSearchEngine(engine) {
-    if (!engine || !engine.name || !engine.keyword || !engine.searchUrl) return null;
+    if (!engine || !engine.name || !engine.keyword || !SearchEngines.isValidTemplate(engine.searchUrl)) return null;
     const engines = this.cache.customEngines || [];
     const idx = engines.findIndex(e => e.keyword.toLowerCase() === engine.keyword.toLowerCase());
     const item = {
@@ -578,10 +703,11 @@ class StorageManager {
     <DL><p>
 `;
     for (const b of bookmarks) {
-      const title = (b.title || b.url || 'Bookmark').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const icon = b.favicon ? ` ICON="${b.favicon}"` : '';
+      const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const title = esc(b.title || b.url || 'Bookmark');
+      const icon = b.favicon ? ` ICON="${esc(b.favicon)}"` : '';
       const addDate = Math.floor((b.dateAdded || Date.now()) / 1000);
-      html += `        <DT><A HREF="${b.url}" ADD_DATE="${addDate}"${icon}>${title}</A>\n`;
+      html += `        <DT><A HREF="${esc(b.url)}" ADD_DATE="${addDate}"${icon}>${title}</A>\n`;
     }
     html += `    </DL><p>\n</DL><p>\n`;
     return html;
@@ -593,7 +719,7 @@ class StorageManager {
     let match;
     let count = 0;
     while ((match = regex.exec(htmlString)) !== null) {
-      const url = match[1];
+      const url = match[1].replace(/&amp;/g, '&');
       const rawTitle = match[2];
       const title = rawTitle ? rawTitle.replace(/<[^>]+>/g, '').trim() : url;
       if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
@@ -648,10 +774,7 @@ class StorageManager {
 
   saveSessionBackup(data) {
     this.cache.sessionBackup = data;
-    try {
-      this.ensureDataDir();
-      fs.promises.writeFile(this.files.sessionBackup, JSON.stringify(data, null, 2), 'utf-8').catch(() => {});
-    } catch (e) {}
+    this.writeSoon(this.files.sessionBackup, () => this.cache.sessionBackup, 500);
     return true;
   }
 
@@ -662,10 +785,7 @@ class StorageManager {
 
   saveShieldsCumulativeStats(stats) {
     this.cache.shieldsStats = { ...(this.cache.shieldsStats || {}), ...stats };
-    try {
-      this.ensureDataDir();
-      fs.promises.writeFile(this.files.shieldsStats, JSON.stringify(this.cache.shieldsStats, null, 2), 'utf-8').catch(() => {});
-    } catch (e) {}
+    this.writeSoon(this.files.shieldsStats, () => this.cache.shieldsStats, 10000);
     return this.cache.shieldsStats;
   }
 }

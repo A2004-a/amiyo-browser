@@ -17,7 +17,6 @@ const hasTarget = extraArgs.some(arg => arg.endsWith('.js') || arg === '.');
 const target = hasTarget ? [] : ['.'];
 const explicitDisableGpu = extraArgs.includes('--disable-gpu') || process.env.AETHER_DISABLE_GPU === '1';
 const flags = [
-  '--no-sandbox',
   ...(explicitDisableGpu ? ['--disable-gpu'] : []),
   '--no-deprecation',
   ...(verbose ? ['--enable-logging'] : ['--log-level=3']),

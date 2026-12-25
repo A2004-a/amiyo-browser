@@ -198,11 +198,17 @@ function testCrossPlatformMac() {
   assert(tabsCss.includes('.platform-darwin #tab-bar-container'), 'Must have left padding for macOS traffic lights');
   assert(tabsCss.includes('padding-left: 78px;'), 'Traffic light clearance must be 78px');
 
-  // Verify Mac shortcuts in keyboard-shortcuts.js
-  const shortcutsJs = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'keyboard-shortcuts.js'), 'utf8');
-  assert(shortcutsJs.includes("omnibox-input"), 'Must properly look up omnibox-input for address bar focus');
-  assert(shortcutsJs.includes("e.key === '['"), 'Must support Cmd + [ for Mac back navigation');
-  assert(shortcutsJs.includes("e.key === ']'"), 'Must support Cmd + ] for Mac forward navigation');
+  // Verify Mac shortcuts by asking the table that both pages and the shell use
+  const { matchShortcut } = require('../electron/shortcuts');
+  const name = (input, isMac = true) => (matchShortcut(input, isMac) || {}).name;
+  assert.strictEqual(name({ key: 'l', meta: true }), 'focus-omnibox');
+  assert.strictEqual(name({ key: '[', meta: true }), 'go-back');
+  assert.strictEqual(name({ key: ']', meta: true }), 'go-forward');
+  assert.strictEqual(name({ key: 'y', meta: true }), 'open-history');
+  assert.strictEqual(name({ key: 'h', meta: true }), undefined, 'Cmd+H must stay Hide on macOS');
+  assert.strictEqual(name({ key: 'a', control: true }), undefined, 'Ctrl+A is a text key on macOS');
+  assert.strictEqual(name({ key: 'arrowleft', meta: true }), undefined, 'Cmd+Left moves the text cursor on macOS');
+  assert.strictEqual(name({ key: 'h', control: true }, false), 'open-history');
 
   // Verify platform exposed in preload.js
   const preloadJs = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');

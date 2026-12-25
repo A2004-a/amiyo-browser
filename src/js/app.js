@@ -33,6 +33,7 @@ const App = {
       try { KeyboardShortcuts.init(); } catch (e) { console.warn('KeyboardShortcuts.init error:', e); }
       try { this.initFindBar(); } catch (e) { console.warn('initFindBar error:', e); }
       try { this.initChromeMenu(); } catch (e) { console.warn('initChromeMenu error:', e); }
+      try { this.localizeShortcuts(); } catch (e) { console.warn('localizeShortcuts error:', e); }
       try { this.initIpcTriggers(); } catch (e) { console.warn('initIpcTriggers error:', e); }
       try { this.initSplitScreenControls(); } catch (e) { console.warn('initSplitScreenControls error:', e); }
       try { this.updateTopOffset(); } catch (e) {}
@@ -480,9 +481,9 @@ const App = {
       return;
     }
 
-    // Close any other open popovers (VPN, Shields, etc.)
+    // Close any other open popovers (proxy, Shields)
     if (typeof Omnibox !== 'undefined') {
-      if (typeof Omnibox.closeVpnPopover === 'function') Omnibox.closeVpnPopover();
+      ProxyPopover.close();
       if (typeof Omnibox.closeShieldsPopover === 'function') Omnibox.closeShieldsPopover();
     }
 
@@ -765,14 +766,14 @@ const App = {
     const executeFind = (forward = true) => {
       const text = input.value.trim();
       if (text) {
-        IpcClient.find(State.activeTabId, text, { forward, findNext: true });
+        IpcClient.find(State.activeTabId, text, { forward, findNext: false });
       }
     };
 
     input.addEventListener('input', () => {
       const text = input.value.trim();
       if (text) {
-        IpcClient.find(State.activeTabId, text, {});
+        IpcClient.find(State.activeTabId, text, { findNext: true }); // true starts a new search
       } else {
         IpcClient.stopFind(State.activeTabId, 'clearSelection');
         countEl.textContent = '';
@@ -814,12 +815,12 @@ const App = {
 
     if (this.findBarActive) {
       bar.classList.remove('hidden');
-      if (IpcClient.setTopOffset) IpcClient.setTopOffset(84 + 38);
+      this.updateTopOffset();
       input?.focus();
       input?.select();
     } else {
       bar.classList.add('hidden');
-      if (IpcClient.setTopOffset) IpcClient.setTopOffset(84);
+      this.updateTopOffset();
       IpcClient.stopFind(State.activeTabId, 'clearSelection');
     }
   },
@@ -840,24 +841,8 @@ const App = {
     const dialog = document.getElementById('modal-dialog-content');
     if (!backdrop || !dialog) return;
 
-    const tab = State.getActiveTab();
-    if (tab && !tab.isInternal && tab.url && tab.url.startsWith('http')) {
-      try {
-        const res = await IpcClient.captureViewport(tab.id);
-        if (res && res.dataUrl) {
-          const freeze = document.getElementById('freeze-backdrop');
-          if (freeze) {
-            freeze.style.backgroundImage = `url(${res.dataUrl})`;
-            freeze.classList.remove('hidden');
-          }
-        }
-      } catch (e) {}
-    }
-
-    if (IpcClient.setViewVisible) {
-      IpcClient.setViewVisible(false);
-    }
-
+    // Build the dialog first: callers attach their handlers right after this call,
+    // and taking the picture of the page below has to be waited for.
     dialog.innerHTML = `
       <div class="modal-header">
         <h3 class="modal-title">${Utils.escapeHtml(title)}</h3>
@@ -880,22 +865,16 @@ const App = {
       footer.appendChild(buttonEl);
     });
 
-    backdrop.classList.add('active');
+    const opened = this._modalId = (this._modalId || 0) + 1;
+    await this.freezePage();
+    if (this._modalId === opened) backdrop.classList.add('active');
+    else this.unfreezePage(); // closed while the picture was being taken
   },
 
   closeModal() {
-    const backdrop = document.getElementById('overlay-backdrop');
-    if (backdrop) {
-      backdrop.classList.remove('active');
-    }
-    const freeze = document.getElementById('freeze-backdrop');
-    if (freeze) {
-      freeze.classList.add('hidden');
-      freeze.style.backgroundImage = '';
-    }
-    if (IpcClient.setViewVisible) {
-      IpcClient.setViewVisible(true);
-    }
+    this._modalId = (this._modalId || 0) + 1;
+    document.getElementById('overlay-backdrop')?.classList.remove('active');
+    this.unfreezePage();
   },
 
   initReaderOverlay() {
@@ -1043,7 +1022,7 @@ const App = {
             <span>${readTime} min read</span> • 
             <span>${res.wordCount || 0} words</span>
           </div>
-          ${res.content}
+          ${Utils.sanitizeArticle(res.content, res.url)}
         `;
         overlay.classList.remove('hidden');
         if (IpcClient.setViewVisible) {
@@ -1546,26 +1525,69 @@ const App = {
     });
   },
 
-  initIpcTriggers() {
-    const winBridge = window.aetherAPI?.window || window.amiyoAPI?.window;
-    if (winBridge?.onTabSearch) {
-      winBridge.onTabSearch(() => this.openTabSearch());
+  // Popovers are drawn by the shell, which sits behind the page. Show a picture of the page while one is open.
+  async freezePage() {
+    const tab = State.getActiveTab();
+    if (!tab || tab.isInternal) return;
+    const res = await IpcClient.captureViewport(tab.id).catch(() => null);
+    const freeze = document.getElementById('freeze-backdrop');
+    if (res?.dataUrl && freeze) {
+      freeze.style.backgroundImage = `url(${res.dataUrl})`;
+      freeze.classList.remove('hidden');
     }
-    if (winBridge?.onWebCapture) {
-      winBridge.onWebCapture(() => this.openWebCapture());
-    }
-    if (winBridge?.onFocusOmnibox) {
-      winBridge.onFocusOmnibox(() => {
-        if (typeof Omnibox !== 'undefined' && Omnibox.focus) {
-          Omnibox.focus();
-        }
-      });
-    }
-    if (winBridge?.onCreateTabGroup) {
-      winBridge.onCreateTabGroup((tabId) => this.promptCreateTabGroup(tabId));
-    }
+    await IpcClient.setViewVisible(false);
+  },
 
+  unfreezePage() {
+    const freeze = document.getElementById('freeze-backdrop');
+    if (freeze) {
+      freeze.classList.add('hidden');
+      freeze.style.backgroundImage = '';
+    }
+    IpcClient.setViewVisible(true);
+  },
+
+  // A blocked popup can still be opened from the address bar
+  showPopupNotice(url) {
+    const old = document.getElementById('popup-notice');
+    if (old) old.remove();
+    if (!/^https?:/i.test(url || '')) return;
+    const btn = document.createElement('button');
+    btn.id = 'popup-notice';
+    btn.dataset.tabId = State.activeTabId;
+    btn.className = 'popup-notice';
+    btn.textContent = 'Popup blocked. Open it';
+    btn.title = url;
+    btn.onclick = () => { btn.remove(); IpcClient.createTab(url); };
+    document.getElementById('security-badge')?.after(btn);
+    setTimeout(() => btn.remove(), 10000);
+  },
+
+  // "Ctrl+Shift+T" -> "⇧⌘T" on a Mac
+  macKeys(text) {
+    if (!Utils.isMac) return text;
+    return text
+      .replace(/Ctrl ?\+ ?Shift ?\+ ?Tab/g, '⌃⇧Tab').replace(/Ctrl ?\+ ?Tab/g, '⌃Tab')
+      .replace(/Ctrl ?\+ ?H\b/, '⌘Y').replace(/Ctrl ?\+ ?J\b/, '⌥⌘L')
+      .replace(/Alt ?\+ ?Left/g, '⌘[').replace(/Alt ?\+ ?Right/g, '⌘]')
+      .replace(/Ctrl ?\+ ?(?:(Shift|Alt) ?\+ ?)?([^\s)]+)/g, (m, mod, key) => ({ Shift: '⇧', Alt: '⌥' }[mod] || '') + '⌘' + (key === 'Del' ? '⌫' : key));
+  },
+
+  localizeShortcuts() {
+    document.querySelectorAll('[title*="Ctrl"]').forEach(el => { el.title = this.macKeys(el.title); });
+    document.querySelectorAll('.menu-shortcut').forEach(el => { el.textContent = this.macKeys(el.textContent); });
+  },
+
+  initIpcTriggers() {
     const triggers = window.aetherAPI?.triggers || window.amiyoAPI?.triggers;
+    triggers?.onTabSearch(() => this.openTabSearch());
+    triggers?.onWebCapture(() => this.openWebCapture());
+    triggers?.onFocusOmnibox(() => Omnibox.focus());
+    triggers?.onCreateTabGroup((tabId) => this.promptCreateTabGroup(tabId));
+    triggers?.onReadingMode(() => this.toggleReaderMode(State.activeTabId));
+    triggers?.onCommandPalette(() => CommandPalette.toggle ? CommandPalette.toggle() : CommandPalette.open());
+    triggers?.onFullscreenChanged((full) => document.documentElement.classList.toggle('window-fullscreen', !!full));
+    triggers?.onPopupBlocked(({ url }) => this.showPopupNotice(url));
     if (triggers?.onAiPanel) {
       triggers.onAiPanel(() => {
         if (typeof AiPanel !== 'undefined') AiPanel.toggle(true);
@@ -1755,7 +1777,7 @@ const App = {
     const label = document.getElementById('menu-device-label');
     if (btn) {
       btn.classList.toggle('active-tool', !!isMobile);
-      btn.title = isMobile ? 'Request Desktop Site (Ctrl+Shift+M)' : 'Request Mobile Site (Ctrl+Shift+M)';
+      btn.title = isMobile ? 'Request Desktop Site' : 'Request Mobile Site';
     }
     if (label) {
       label.textContent = isMobile ? '💻 Request Desktop Site' : '📱 Request Mobile Site';
@@ -1766,7 +1788,7 @@ const App = {
     const bodyHtml = `
       <div class="clear-data-body">
         <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;">
-          Select the data types and time range to remove from AETHER Browser:
+          The time range applies to history. Downloads, cookies and cached files are always cleared completely.
         </p>
 
         <div style="margin-bottom:16px;">
@@ -1838,7 +1860,7 @@ const App = {
             DownloadManager.updateBadge();
           }
           if (doCookies || doCache) {
-            await IpcClient.clearData({ cookies: doCookies, cache: doCache });
+            await IpcClient.clearData({ cookies: doCookies, storage: doCookies, cache: doCache });
           }
 
           this.closeModal();
@@ -1864,7 +1886,7 @@ const App = {
             <span class="view-source-tag">SOURCE</span>
             <span class="view-source-url">${Utils.escapeHtml(target || 'Current Document')}</span>
           </div>
-          <button class="btn-secondary" id="vs-copy-btn">📋 Copy Source</button>
+          <button class="btn-secondary" id="vs-copy-btn">Copy Source</button>
         </div>
         <div class="view-source-code-wrap">
           <pre id="view-source-pre"><code>Loading document source...</code></pre>
@@ -1875,16 +1897,9 @@ const App = {
     try {
       let html = '';
       if (target) {
-        const resp = await fetch(target).catch(() => null);
-        if (resp && resp.ok) {
-          html = await resp.text();
-        }
+        html = await window.aetherAPI.navigation.getSource(target);
       }
-      if (!html) {
-        const activeTab = State.getActiveTab();
-        const pageContent = await IpcClient.aiGetPageContent(activeTab?.id);
-        html = pageContent?.text ? `<!-- Extracted DOM content -->\n${pageContent.text}` : '<!DOCTYPE html>\n<html>\n<head><title>Source</title></head>\n<body>No source available</body>\n</html>';
-      }
+      if (!html) html = 'The source of this page could not be loaded.';
 
       const pre = container.querySelector('#view-source-pre code');
       if (pre) {
@@ -2054,22 +2069,35 @@ const App = {
 
     const generatePassword = (len = 16) => {
       const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+~`|}{[]:;?><,./-=';
-      const arr = new Uint32Array(len);
-      window.crypto.getRandomValues(arr);
-      return Array.from(arr, val => chars[val % chars.length]).join('');
+      // Throw away values past the last full multiple, so every character is equally likely
+      const limit = 256 - (256 % chars.length);
+      let out = '';
+      while (out.length < len) {
+        for (const byte of window.crypto.getRandomValues(new Uint8Array(len * 2))) {
+          if (byte < limit && out.length < len) out += chars[byte % chars.length];
+        }
+      }
+      return out;
     };
 
     const bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:14px;max-height:480px;">
         <div style="display:flex;gap:10px;justify-content:space-between;align-items:center;">
           <input type="text" id="pw-search" placeholder="Search saved passwords..." class="settings-input" style="flex:1;" />
-          <button class="btn-primary" id="pw-gen-btn">⚡ Generate Password</button>
+          <button class="btn-primary" id="pw-gen-btn">Generate Password</button>
         </div>
 
         <div id="pw-gen-box" class="hidden" style="background:var(--bg-tertiary);padding:10px 14px;border-radius:8px;border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;">
           <div style="font-family:monospace;font-size:14px;font-weight:700;color:var(--accent);" id="pw-gen-val"></div>
           <button class="btn-secondary" id="pw-gen-copy">Copy</button>
         </div>
+
+        <form id="pw-add-form" style="display:flex;gap:8px;">
+          <input class="settings-input" name="url" placeholder="Website" required style="flex:1;min-width:0;" />
+          <input class="settings-input" name="username" placeholder="Username" autocomplete="off" style="flex:1;min-width:0;" />
+          <input class="settings-input" name="password" type="password" placeholder="Password" required autocomplete="new-password" style="flex:1;min-width:0;" />
+          <button class="btn-secondary" type="submit">Add</button>
+        </form>
 
         <div style="overflow-y:auto;max-height:300px;">
           <table class="task-manager-table">
@@ -2089,11 +2117,19 @@ const App = {
       </div>
     `;
 
-    this.showModal('Passwords Vault & Generator', bodyHtml, [
+    this.showModal('Passwords', bodyHtml, [
       { label: 'Done', class: 'btn-secondary', click: () => this.closeModal() }
     ]);
 
     renderTable();
+
+    document.getElementById('pw-add-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await IpcClient.savePassword(Object.fromEntries(new FormData(e.target)));
+      e.target.reset();
+      passwords = await IpcClient.getPasswords();
+      renderTable();
+    });
 
     document.getElementById('pw-search')?.addEventListener('input', (e) => {
       renderTable(e.target.value);
@@ -2103,7 +2139,7 @@ const App = {
       const box = document.getElementById('pw-gen-box');
       const valEl = document.getElementById('pw-gen-val');
       if (box && valEl) {
-        const pw = generatePassword(16);
+        const pw = generatePassword(20);
         valEl.textContent = pw;
         box.classList.remove('hidden');
       }
@@ -2215,12 +2251,12 @@ const App = {
       { cat: 'Page Tools', key: 'Ctrl + F', desc: 'Find in page' },
       { cat: 'Page Tools', key: 'Ctrl + P', desc: 'Print active page' },
       { cat: 'Page Tools', key: 'Ctrl + Shift + P', desc: 'Save page directly to PDF' },
-      { cat: 'Page Tools', key: 'Ctrl + Shift + S', desc: 'AETHER Prism Web Capture / Screenshot' },
+      { cat: 'Page Tools', key: 'Ctrl + Shift + S', desc: 'Take a screenshot' },
       { cat: 'Page Tools', key: 'Ctrl + Alt + R', desc: 'Toggle Distraction-Free Reader Mode' },
-      { cat: 'Page Tools', key: 'Ctrl + Shift + U', desc: 'Microsoft Edge Read Aloud Speech Synthesizer' },
-      { cat: 'System & Power', key: 'Shift + Esc', desc: 'AETHER Pulse Task Manager (CPU & RAM per tab)' },
+      { cat: 'Page Tools', key: 'Ctrl + Shift + U', desc: 'Read the page aloud' },
+      { cat: 'System & Power', key: 'Shift + Esc', desc: 'Task Manager (CPU & RAM per tab)' },
       { cat: 'System & Power', key: 'Ctrl + Shift + A', desc: 'Tab Search across all open tabs' },
-      { cat: 'System & Power', key: 'Ctrl + Alt + N', desc: 'Edge Quick Notes / Scratchpad' },
+      { cat: 'System & Power', key: 'Ctrl + Alt + N', desc: 'Notes' },
       { cat: 'System & Power', key: 'Ctrl + Shift + Del', desc: 'Clear browsing data (cache, cookies, history)' },
       { cat: 'System & Power', key: 'F11', desc: 'Toggle Fullscreen view' }
     ];
@@ -2241,7 +2277,7 @@ const App = {
               ${shortcuts.map(s => `
                 <tr class="ks-row" data-text="${s.cat.toLowerCase()} ${s.key.toLowerCase()} ${s.desc.toLowerCase()}">
                   <td><span class="badge" style="background:var(--bg-tertiary);color:var(--text-secondary);padding:3px 6px;border-radius:4px;font-size:11px;">${s.cat}</span></td>
-                  <td><kbd style="background:var(--bg-secondary);padding:3px 8px;border-radius:4px;border:1px solid var(--border-subtle);font-family:monospace;font-size:12px;font-weight:600;color:var(--accent);">${s.key}</kbd></td>
+                  <td><kbd style="background:var(--bg-secondary);padding:3px 8px;border-radius:4px;border:1px solid var(--border-subtle);font-family:monospace;font-size:12px;font-weight:600;color:var(--accent);">${this.macKeys(s.key)}</kbd></td>
                   <td style="color:var(--text-primary);">${s.desc}</td>
                 </tr>
               `).join('')}

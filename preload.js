@@ -14,6 +14,13 @@ const validChannels = [
   'trigger-bookmark-current'
 ];
 
+// Subscribe to a message from the main process; returns a function that unsubscribes
+const on = (channel) => (callback) => {
+  const listener = (event, data) => callback(data);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
 const api = {
   platform: process.platform,
   // --- Window ---
@@ -107,6 +114,7 @@ const api = {
     stop: (tabId) => ipcRenderer.invoke('nav:stop', tabId),
     getSuggestions: (query) => ipcRenderer.invoke('nav:suggestions', query),
     getSecurityStatus: (url) => ipcRenderer.invoke('nav:security-status', url),
+    getSource: (url) => ipcRenderer.invoke('nav:get-source', url),
     getCleanUrl: (rawUrl) => ipcRenderer.invoke('nav:get-clean-url', rawUrl)
   },
 
@@ -139,6 +147,7 @@ const api = {
     openFile: (savePath) => ipcRenderer.invoke('downloads:open-file', savePath),
     showInFolder: (savePath) => ipcRenderer.invoke('downloads:show-in-folder', savePath),
     clear: () => ipcRenderer.invoke('downloads:clear'),
+    openDir: () => ipcRenderer.invoke('downloads:open-dir'),
     onStarted: (callback) => {
       const listener = (event, data) => callback(data);
       ipcRenderer.on('download-started', listener);
@@ -171,7 +180,8 @@ const api = {
   // --- Permissions ---
   permissions: {
     get: () => ipcRenderer.invoke('permissions:get'),
-    set: (origin, permission, allowed) => ipcRenderer.invoke('permissions:set', origin, permission, allowed)
+    set: (origin, permission, allowed) => ipcRenderer.invoke('permissions:set', origin, permission, allowed),
+    reset: (origin) => ipcRenderer.invoke('permissions:reset', origin)
   },
 
   // --- Find in Page ---
@@ -262,8 +272,7 @@ const api = {
 
   // --- Picture-in-Picture (PiP) ---
   pip: {
-    toggle: (tabId) => ipcRenderer.invoke('pip:toggle', tabId),
-    action: (action) => ipcRenderer.send('pip:action', action)
+    toggle: (tabId) => ipcRenderer.invoke('pip:toggle', tabId)
   },
 
   // --- Reading List (Read Later Queue) ---
@@ -293,102 +302,67 @@ const api = {
     ping: () => ipcRenderer.invoke('diagnostics:ping')
   },
 
-  // --- AETHER Secure VPN ---
-  vpn: {
-    getStatus: () => ipcRenderer.invoke('vpn:get-status'),
-    connect: (locId) => ipcRenderer.invoke('vpn:connect', locId),
-    disconnect: () => ipcRenderer.invoke('vpn:disconnect'),
-    toggle: (locId) => ipcRenderer.invoke('vpn:toggle', locId),
-    setLocation: (locId) => ipcRenderer.invoke('vpn:set-location', locId),
-    getLocations: () => ipcRenderer.invoke('vpn:get-locations'),
-    setKillSwitch: (val) => ipcRenderer.invoke('vpn:set-killswitch', val),
-    setDnsLeakProtection: (val) => ipcRenderer.invoke('vpn:set-dns-leak-protection', val),
-    setWebRtcProtection: (val) => ipcRenderer.invoke('vpn:set-webrtc-protection', val),
-    setAutoConnect: (val) => ipcRenderer.invoke('vpn:set-auto-connect', val),
-    addBypassDomain: (dom) => ipcRenderer.invoke('vpn:add-bypass-domain', dom),
-    removeBypassDomain: (dom) => ipcRenderer.invoke('vpn:remove-bypass-domain', dom),
-    measureLatency: () => ipcRenderer.invoke('vpn:measure-latency'),
-    setMultiHop: (enabled, entryId, exitId) => ipcRenderer.invoke('vpn:set-multihop', enabled, entryId, exitId),
-    setRotatingIp: (enabled, interval) => ipcRenderer.invoke('vpn:set-rotating-ip', enabled, interval),
-    rotateIpNow: () => ipcRenderer.invoke('vpn:rotate-ip-now'),
-    setThreatProtection: (enabled) => ipcRenderer.invoke('vpn:set-threat-protection', enabled),
-    setObfuscation: (enabled) => ipcRenderer.invoke('vpn:set-obfuscation', enabled),
-    setTorOverVpn: (enabled) => ipcRenderer.invoke('vpn:set-tor-over-vpn', enabled),
-    setSplitTunnelMode: (mode) => ipcRenderer.invoke('vpn:set-split-tunnel-mode', mode),
-    addOnlyVpnDomain: (dom) => ipcRenderer.invoke('vpn:add-only-vpn-domain', dom),
-    removeOnlyVpnDomain: (dom) => ipcRenderer.invoke('vpn:remove-only-vpn-domain', dom),
-    setProtocol: (proto) => ipcRenderer.invoke('vpn:set-protocol', proto),
-    setTurboAccelerator: (val) => ipcRenderer.invoke('vpn:set-turbo-accelerator', val),
-    runSpeedTest: () => ipcRenderer.invoke('vpn:run-speed-test'),
-    checkIpReputation: () => ipcRenderer.invoke('vpn:check-ip-reputation'),
-    setPostQuantum: (val) => ipcRenderer.invoke('vpn:set-post-quantum', val),
-    pause: (minutes) => ipcRenderer.invoke('vpn:pause', minutes),
-    resume: () => ipcRenderer.invoke('vpn:resume'),
-    setThreatLevel: (level) => ipcRenderer.invoke('vpn:set-threat-level', level)
+  // --- Proxy ---
+  proxy: {
+    getStatus: () => ipcRenderer.invoke('proxy:get-status'),
+    save: (values) => ipcRenderer.invoke('proxy:save', values),
+    check: () => ipcRenderer.invoke('proxy:check')
+  },
+
+  // --- AI Connections, logins, filter lists, extensions ---
+  mcp: {
+    status: () => ipcRenderer.invoke('mcp:status'),
+    set: (values) => ipcRenderer.invoke('mcp:set', values),
+    connect: (id) => ipcRenderer.invoke('mcp:connect', id),
+    disconnect: (id) => ipcRenderer.invoke('mcp:disconnect', id),
+    newToken: () => ipcRenderer.invoke('mcp:new-token')
+  },
+  logins: {
+    fill: (tabId) => ipcRenderer.invoke('logins:fill', tabId),
+    answer: (id, answer) => ipcRenderer.invoke('logins:answer', id, answer)
+  },
+  filters: {
+    status: () => ipcRenderer.invoke('filters:status'),
+    update: () => ipcRenderer.invoke('filters:update')
+  },
+  extensions: {
+    list: () => ipcRenderer.invoke('extensions:list'),
+    add: () => ipcRenderer.invoke('extensions:add'),
+    toggle: (dir, on) => ipcRenderer.invoke('extensions:toggle', dir, on),
+    remove: (dir) => ipcRenderer.invoke('extensions:remove', dir),
+    open: (dir, page) => ipcRenderer.invoke('extensions:open', dir, page)
+  },
+
+  // --- App ---
+  app: {
+    info: () => ipcRenderer.invoke('app:info'),
+    setDefaultBrowser: () => ipcRenderer.invoke('app:set-default-browser'),
+    checkUpdates: () => ipcRenderer.invoke('app:check-updates'),
+    relaunch: () => ipcRenderer.invoke('app:relaunch')
   },
 
   // --- Triggers ---
   triggers: {
-    onFindInPage: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-find-in-page', listener);
-      return () => ipcRenderer.removeListener('trigger-find-in-page', listener);
-    },
-    onBookmarkCurrent: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-bookmark-current', listener);
-      return () => ipcRenderer.removeListener('trigger-bookmark-current', listener);
-    },
-    onTabSearch: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-tab-search', listener);
-      return () => ipcRenderer.removeListener('trigger-tab-search', listener);
-    },
-    onWebCapture: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-web-capture', listener);
-      return () => ipcRenderer.removeListener('trigger-web-capture', listener);
-    },
-    onFocusOmnibox: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-focus-omnibox', listener);
-      return () => ipcRenderer.removeListener('trigger-focus-omnibox', listener);
-    },
-    onCreateTabGroup: (callback) => {
-      const listener = (event, tabId) => callback(tabId);
-      ipcRenderer.on('trigger-create-tab-group', listener);
-      return () => ipcRenderer.removeListener('trigger-create-tab-group', listener);
-    },
-    onAiPanel: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-ai-panel', listener);
-      return () => ipcRenderer.removeListener('trigger-ai-panel', listener);
-    },
-    onSplitScreen: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-split-screen', listener);
-      return () => ipcRenderer.removeListener('trigger-split-screen', listener);
-    },
-    onTaskManager: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-task-manager', listener);
-      return () => ipcRenderer.removeListener('trigger-task-manager', listener);
-    },
-    onShareSheet: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-share-sheet', listener);
-      return () => ipcRenderer.removeListener('trigger-share-sheet', listener);
-    },
-    onQuickNotes: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-quick-notes', listener);
-      return () => ipcRenderer.removeListener('trigger-quick-notes', listener);
-    },
-    onClearBrowsingData: (callback) => {
-      const listener = () => callback();
-      ipcRenderer.on('trigger-clear-browsing-data', listener);
-      return () => ipcRenderer.removeListener('trigger-clear-browsing-data', listener);
-    }
+    onFindInPage: on('trigger-find-in-page'),
+    onBookmarkCurrent: on('trigger-bookmark-current'),
+    onTabSearch: on('trigger-tab-search'),
+    onWebCapture: on('trigger-web-capture'),
+    onFocusOmnibox: on('trigger-focus-omnibox'),
+    onCreateTabGroup: on('trigger-create-tab-group'),
+    onAiPanel: on('trigger-ai-panel'),
+    onSplitScreen: on('trigger-split-screen'),
+    onTaskManager: on('trigger-task-manager'),
+    onShareSheet: on('trigger-share-sheet'),
+    onQuickNotes: on('trigger-quick-notes'),
+    onClearBrowsingData: on('trigger-clear-browsing-data'),
+    onReadingMode: on('trigger-reading-mode'),
+    onCommandPalette: on('trigger-command-palette'),
+    onPopupBlocked: on('popup-blocked'),
+    onProxyChanged: on('proxy-changed'),
+    onMcpChanged: on('mcp-changed'),
+    onLoginOffer: on('login-offer'),
+    onUpdateAvailable: on('update-available'),
+    onFullscreenChanged: on('window-fullscreen-changed')
   }
 };
 

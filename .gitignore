@@ -11,7 +11,7 @@ bin/
 .tmp_test_data/
 
 # User runtime storage (Personal browsing data, session, cookies, history)
-data/*.json
+data/*
 !data/.gitkeep
 
 # Logs

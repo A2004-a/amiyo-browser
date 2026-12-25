@@ -1,155 +1,102 @@
-const { Menu, MenuItem, clipboard } = require('electron');
+const { app, Menu, MenuItem, clipboard } = require('electron');
+const storageManager = require('./storage-manager');
+
+const navigationController = require('./navigation-controller');
+
+const isMac = process.platform === 'darwin';
 
 class MenuManager {
   setupAppMenu(windowManager) {
     this.windowManager = windowManager;
-    const isMac = process.platform === 'darwin';
+    const act = (label, action, accelerator, extra = {}) => ({ label, accelerator, click: (item, win) => windowManager.handleAction(action, extra.payload || {}, win), ...extra });
+    const sep = { type: 'separator' };
 
-    const template = [
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
       ...(isMac ? [{
         label: 'AETHER Browser',
         submenu: [
-          { role: 'about' },
-          { type: 'separator' },
-          { role: 'services' },
-          { type: 'separator' },
-          { role: 'hide' },
-          { role: 'hideOthers' },
-          { role: 'unhide' },
-          { type: 'separator' },
+          { role: 'about' }, sep,
+          act('Settings…', 'open-settings', 'Cmd+,'),
+          act('Clear Browsing Data…', 'clear-browsing-data', 'Cmd+Shift+Backspace'), sep,
+          { role: 'services' }, sep,
+          { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, sep,
           { role: 'quit' }
         ]
       }] : []),
       {
         label: 'File',
         submenu: [
-          {
-            label: 'New Tab',
-            accelerator: 'CmdOrCtrl+T',
-            click: () => windowManager.handleAction('new-tab')
-          },
-          {
-            label: 'New Window',
-            accelerator: 'CmdOrCtrl+N',
-            click: () => windowManager.createWindow(false)
-          },
-          {
-            label: 'New Private Window',
-            accelerator: 'CmdOrCtrl+Shift+N',
-            click: () => windowManager.createWindow(true)
-          },
-          {
-            label: 'Close Tab',
-            accelerator: 'CmdOrCtrl+W',
-            click: () => windowManager.handleAction('close-tab')
-          },
-          {
-            label: 'Reopen Closed Tab',
-            accelerator: 'CmdOrCtrl+Shift+T',
-            click: () => windowManager.handleAction('restore-closed-tab')
-          },
-          { type: 'separator' },
-          isMac ? { role: 'close' } : { role: 'quit' }
+          act('New Tab', 'new-tab', 'CmdOrCtrl+T'),
+          act('New Window', 'new-window', 'CmdOrCtrl+N'),
+          act('New Private Window', 'new-private-window', 'CmdOrCtrl+Shift+N'),
+          act('Reopen Closed Tab', 'restore-closed-tab', 'CmdOrCtrl+Shift+T'),
+          act('Open Location…', 'focus-omnibox', 'CmdOrCtrl+L'), sep,
+          act('Close Tab', 'close-tab', 'CmdOrCtrl+W'),
+          { label: 'Close Window', accelerator: 'CmdOrCtrl+Shift+W', click: (item, win) => win && win.close() }, sep,
+          act('Save Page as PDF…', 'print-pdf', 'CmdOrCtrl+Shift+P'),
+          act('Print…', 'print', 'CmdOrCtrl+P'),
+          ...(isMac ? [] : [sep, act('Settings', 'open-settings', 'Ctrl+,'), { role: 'quit' }])
         ]
       },
       {
         label: 'Edit',
         submenu: [
-          { role: 'undo' },
-          { role: 'redo' },
-          { type: 'separator' },
-          { role: 'cut' },
-          { role: 'copy' },
-          { role: 'paste' },
-          { role: 'selectAll' },
-          { type: 'separator' },
-          {
-            label: 'Find in Page',
-            accelerator: 'CmdOrCtrl+F',
-            click: () => windowManager.handleAction('open-find-in-page')
-          }
+          { role: 'undo' }, { role: 'redo' }, sep,
+          { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'delete' }, { role: 'selectAll' }, sep,
+          act('Find…', 'open-find-in-page', 'CmdOrCtrl+F'),
+          ...(isMac ? [sep, { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] }] : [])
         ]
       },
       {
         label: 'View',
         submenu: [
-          {
-            label: 'Reload',
-            accelerator: 'CmdOrCtrl+R',
-            click: () => windowManager.handleAction('reload')
-          },
-          {
-            label: 'Force Reload',
-            accelerator: 'CmdOrCtrl+Shift+R',
-            click: () => windowManager.handleAction('force-reload')
-          },
-          { type: 'separator' },
-          {
-            label: 'Zoom In',
-            accelerator: 'CmdOrCtrl+Plus',
-            click: () => windowManager.handleAction('zoom-in')
-          },
-          {
-            label: 'Zoom Out',
-            accelerator: 'CmdOrCtrl+-',
-            click: () => windowManager.handleAction('zoom-out')
-          },
-          {
-            label: 'Reset Zoom',
-            accelerator: 'CmdOrCtrl+0',
-            click: () => windowManager.handleAction('zoom-reset')
-          },
-          { type: 'separator' },
-          { role: 'togglefullscreen' },
-          {
-            label: 'Toggle Developer Tools',
-            accelerator: 'CmdOrCtrl+Shift+I',
-            click: (item, focusedWindow) => {
-              if (focusedWindow) {
-                focusedWindow.webContents.toggleDevTools();
-              }
-            }
-          }
+          act('Reload', 'reload', 'CmdOrCtrl+R'),
+          act('Reload Without Cache', 'force-reload', 'CmdOrCtrl+Shift+R'),
+          act('Stop', 'stop'), sep,
+          act('Show or Hide Bookmarks Bar', 'toggle-bookmarks-bar', 'CmdOrCtrl+Shift+B'),
+          act('Reader Mode', 'reader-mode', 'CmdOrCtrl+Alt+R'),
+          act('Command Palette', 'command-palette', 'CmdOrCtrl+K'), sep,
+          act('Zoom In', 'zoom-in', 'CmdOrCtrl+Plus'),
+          act('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'),
+          act('Actual Size', 'zoom-reset', 'CmdOrCtrl+0'), sep,
+          { role: 'togglefullscreen' }, sep,
+          act('View Source', 'view-source', 'CmdOrCtrl+U'),
+          act('Developer Tools', 'toggle-devtools', isMac ? 'Cmd+Alt+I' : 'Ctrl+Shift+I')
         ]
       },
       {
         label: 'History',
         submenu: [
-          {
-            label: 'Show Full History',
-            accelerator: 'CmdOrCtrl+H',
-            click: () => windowManager.handleAction('open-history')
-          },
-          {
-            label: 'Back',
-            accelerator: 'Alt+Left',
-            click: () => windowManager.handleAction('go-back')
-          },
-          {
-            label: 'Forward',
-            accelerator: 'Alt+Right',
-            click: () => windowManager.handleAction('go-forward')
-          }
+          act('Back', 'go-back', isMac ? 'Cmd+[' : 'Alt+Left'),
+          act('Forward', 'go-forward', isMac ? 'Cmd+]' : 'Alt+Right'), sep,
+          act('Show Full History', 'open-history', isMac ? 'Cmd+Y' : 'Ctrl+H'),
+          act('Downloads', 'open-downloads', isMac ? 'Cmd+Alt+L' : 'Ctrl+J')
         ]
       },
       {
         label: 'Bookmarks',
         submenu: [
-          {
-            label: 'Bookmark Current Tab',
-            accelerator: 'CmdOrCtrl+D',
-            click: () => windowManager.handleAction('bookmark-current-tab')
-          },
-          {
-            label: 'Show All Bookmarks',
-            click: () => windowManager.handleAction('open-bookmarks')
-          }
+          act('Bookmark This Tab', 'bookmark-current-tab', 'CmdOrCtrl+D'),
+          act('Show All Bookmarks', 'open-bookmarks', 'CmdOrCtrl+Shift+O')
         ]
-      }
-    ];
+      },
+      {
+        label: 'Tab',
+        submenu: [
+          act('Next Tab', 'cycle-tab', 'Ctrl+Tab', { payload: { direction: 1 } }),
+          act('Previous Tab', 'cycle-tab', 'Ctrl+Shift+Tab', { payload: { direction: -1 } }),
+          act('Search Tabs…', 'tab-search', 'CmdOrCtrl+Shift+A')
+        ]
+      },
+      ...(isMac ? [{ role: 'windowMenu' }] : [])
+    ]));
 
-    const menu = Menu.buildFromTemplate(template);
-    Menu.setApplicationMenu(menu);
+    if (isMac && app.dock) {
+      app.dock.setMenu(Menu.buildFromTemplate([
+        { label: 'New Window', click: () => windowManager.createWindow(false) },
+        { label: 'New Private Window', click: () => windowManager.createWindow(true) }
+      ]));
+    }
   }
 
   showContextMenu(browserWindow, tabController, params) {
@@ -170,7 +117,7 @@ class MenuManager {
       }));
       menu.append(new MenuItem({
         label: 'Reload',
-        accelerator: 'Ctrl+R',
+        accelerator: 'CmdOrCtrl+R',
         click: () => tabController.reload(params.tabId)
       }));
       menu.append(new MenuItem({
@@ -186,7 +133,7 @@ class MenuManager {
         click: () => tabController.muteTab(params.tabId, !isMuted)
       }));
       menu.append(new MenuItem({
-        label: tabController.splitTabId === params.tabId ? '◫ Exit Split Screen' : '◫ View in Split Screen',
+        label: tabController.splitTabId === params.tabId ? 'Exit Split Screen' : 'View in Split Screen',
         click: () => {
           if (tabController.splitTabId === params.tabId) {
             tabController.closeSplitTab();
@@ -196,10 +143,21 @@ class MenuManager {
         }
       }));
 
+      const mcpOn = (storageManager.getSettings().mcpMode || 'off') !== 'off';
+      if (mcpOn && tab && !tab.ai && !tabController.isPrivate && /^https?:/i.test(tab.url)) {
+        menu.append(new MenuItem({
+          label: tab.aiSite ? 'Stop Sharing with AI' : 'Share with AI',
+          click: () => {
+            require('./ai-browser').share(tab, !tab.aiSite);
+            tabController.notifyTabUpdated(tab);
+          }
+        }));
+      }
+
       // Sleeping Tab / Tab Suspension
       if (tab && !tab.isInternal && tab.id !== tabController.activeTabId) {
         menu.append(new MenuItem({
-          label: tab.isSuspended ? '⚡ Wake Up Tab' : '💤 Put Tab to Sleep (Free Memory)',
+          label: tab.isSuspended ? 'Wake Up Tab' : 'Put Tab to Sleep (Free Memory)',
           click: () => {
             if (tab.isSuspended) {
               tabController.resumeTab(params.tabId);
@@ -246,35 +204,43 @@ class MenuManager {
       menu.append(new MenuItem({ type: 'separator' }));
       menu.append(new MenuItem({
         label: 'Close Tab',
-        accelerator: 'Ctrl+W',
+        accelerator: 'CmdOrCtrl+W',
         click: () => tabController.closeTab(params.tabId)
       }));
       menu.append(new MenuItem({
         label: 'Close Other Tabs',
-        click: () => {
-          const toClose = tabController.tabs.filter(t => t.id !== params.tabId);
-          toClose.forEach(t => tabController.closeTab(t.id));
-        }
+        click: () => tabController.closeOtherTabs(params.tabId)
       }));
       menu.append(new MenuItem({
         label: 'Close Tabs to the Right',
-        click: () => {
-          const idx = tabController.tabs.findIndex(t => t.id === params.tabId);
-          if (idx !== -1) {
-            const toClose = tabController.tabs.slice(idx + 1);
-            toClose.forEach(t => tabController.closeTab(t.id));
-          }
-        }
+        click: () => tabController.closeTabsToRight(params.tabId)
       }));
 
       menu.popup({ window: browserWindow });
       return;
     }
 
+    const contents = tabController.getActiveTab()?.view?.webContents;
+    if (params.misspelledWord && contents) {
+      for (const word of (params.dictionarySuggestions || []).slice(0, 5)) {
+        menu.append(new MenuItem({ label: word, click: () => contents.replaceMisspelling(word) }));
+      }
+      menu.append(new MenuItem({ label: 'Add to Dictionary', click: () => contents.session.addWordToSpellCheckerDictionary(params.misspelledWord) }));
+      menu.append(new MenuItem({ type: 'separator' }));
+    }
+
     if (params.linkURL) {
       menu.append(new MenuItem({
         label: 'Open Link in New Tab',
-        click: () => tabController.createTab(params.linkURL, { active: true })
+        click: () => tabController.createTab(params.linkURL, { active: false, ai: tabController.getActiveTab()?.ai, index: tabController.tabs.findIndex(t => t.id === tabController.activeTabId) + 1 })
+      }));
+      menu.append(new MenuItem({
+        label: 'Open Link in Private Window',
+        click: () => this.windowManager.createWindow(true, { urls: [params.linkURL] })
+      }));
+      menu.append(new MenuItem({
+        label: 'Download Linked File',
+        click: () => contents && contents.downloadURL(params.linkURL)
       }));
       menu.append(new MenuItem({
         label: 'Copy Link Address',
@@ -288,6 +254,8 @@ class MenuManager {
         label: 'Open Image in New Tab',
         click: () => tabController.createTab(params.srcURL, { active: true })
       }));
+      menu.append(new MenuItem({ label: 'Save Image As…', click: () => contents && contents.downloadURL(params.srcURL) }));
+      menu.append(new MenuItem({ label: 'Copy Image', click: () => contents && contents.copyImageAt(params.x, params.y) }));
       menu.append(new MenuItem({
         label: 'Copy Image Address',
         click: () => clipboard.writeText(params.srcURL)
@@ -297,7 +265,7 @@ class MenuManager {
 
     if (params.selectionText) {
       menu.append(new MenuItem({
-        label: '✨ Ask AETHER Intelligence about this',
+        label: 'Ask AETHER Intelligence about this',
         click: () => {
           browserWindow.webContents.send('ai:ask-selection', params.selectionText);
         }
@@ -307,8 +275,8 @@ class MenuManager {
         role: 'copy'
       }));
       menu.append(new MenuItem({
-        label: `Search for "${params.selectionText.slice(0, 20)}..."`,
-        click: () => tabController.createTab(params.selectionText, { active: true })
+        label: `Search for "${params.selectionText.trim().slice(0, 30)}"`,
+        click: () => tabController.createTab(navigationController.buildSearchUrl(params.selectionText.trim().slice(0, 500)), { active: true })
       }));
       menu.append(new MenuItem({ type: 'separator' }));
     }
@@ -326,26 +294,26 @@ class MenuManager {
 
     // AI Page Summary
     menu.append(new MenuItem({
-      label: '✨ Summarize Page with AETHER Intelligence',
+      label: 'Summarize Page with AETHER Intelligence',
       click: () => {
         browserWindow.webContents.send('ai:trigger-summarize');
       }
     }));
     menu.append(new MenuItem({
-      label: '📖 Open in Reader Mode',
+      label: 'Open in Reader Mode',
       click: () => {
         browserWindow.webContents.send('trigger-reading-mode');
       }
     }));
     menu.append(new MenuItem({
-      label: '📷 Capture Page (Screenshot)',
+      label: 'Capture Page (Screenshot)',
       accelerator: 'CmdOrCtrl+Shift+S',
       click: () => {
         browserWindow.webContents.send('trigger-web-capture');
       }
     }));
     menu.append(new MenuItem({
-      label: '📺 Picture-in-Picture (PiP)',
+      label: 'Picture-in-Picture (PiP)',
       click: () => {
         const activeTab = tabController.getActiveTab();
         if (activeTab) {
@@ -355,7 +323,7 @@ class MenuManager {
       }
     }));
     menu.append(new MenuItem({
-      label: '🖨️ Save as PDF...',
+      label: 'Save as PDF...',
       click: () => {
         const activeTab = tabController.getActiveTab();
         if (activeTab) {
@@ -364,7 +332,7 @@ class MenuManager {
       }
     }));
     menu.append(new MenuItem({
-      label: '📄 View Page Source',
+      label: 'View Page Source',
       accelerator: 'CmdOrCtrl+U',
       click: () => {
         const activeTab = tabController.getActiveTab();
@@ -414,8 +382,7 @@ class MenuManager {
     const menu = new Menu();
 
     menu.append(new MenuItem({
-      label: '✨ AETHER Intelligence',
-      accelerator: 'CmdOrCtrl+Shift+A',
+      label: 'AETHER Intelligence',
       click: () => browserWindow.webContents.send('trigger-ai-panel')
     }));
 
@@ -464,7 +431,7 @@ class MenuManager {
     }));
     zoomSubmenu.append(new MenuItem({
       label: 'Toggle Full Screen',
-      accelerator: 'F11',
+      accelerator: isMac ? 'Ctrl+Cmd+F' : 'F11',
       click: () => browserWindow.setFullScreen(!browserWindow.isFullScreen())
     }));
 
@@ -476,20 +443,20 @@ class MenuManager {
     menu.append(new MenuItem({ type: 'separator' }));
 
     menu.append(new MenuItem({
-      label: 'AETHER Vault: Bookmarks',
+      label: 'Bookmarks',
       accelerator: 'CmdOrCtrl+Shift+O',
       click: () => tabController?.createTab('aether://bookmarks')
     }));
 
     menu.append(new MenuItem({
-      label: 'AETHER Vault: History',
-      accelerator: 'CmdOrCtrl+H',
+      label: 'History',
+      accelerator: isMac ? 'Cmd+Y' : 'Ctrl+H',
       click: () => tabController?.createTab('aether://history')
     }));
 
     menu.append(new MenuItem({
       label: 'Downloads',
-      accelerator: 'CmdOrCtrl+J',
+      accelerator: isMac ? 'Cmd+Alt+L' : 'Ctrl+J',
       click: () => tabController?.createTab('aether://downloads')
     }));
 
@@ -508,18 +475,18 @@ class MenuManager {
     }));
 
     menu.append(new MenuItem({
-      label: '📸 AETHER Prism Capture',
+      label: 'Take Screenshot',
       accelerator: 'CmdOrCtrl+Shift+S',
       click: () => browserWindow.webContents.send('trigger-web-capture')
     }));
 
     menu.append(new MenuItem({
-      label: tabController?.splitTabId ? '🪟 Close Split Screen' : '🪟 AETHER Split Screen',
+      label: tabController?.splitTabId ? 'Close Split Screen' : 'Split Screen',
       click: () => browserWindow.webContents.send('trigger-split-screen')
     }));
 
     menu.append(new MenuItem({
-      label: '⚡ AETHER Pulse (Task Manager)',
+      label: 'Task Manager',
       accelerator: 'Shift+Esc',
       click: () => browserWindow.webContents.send('trigger-task-manager')
     }));
@@ -527,18 +494,18 @@ class MenuManager {
     menu.append(new MenuItem({ type: 'separator' }));
 
     menu.append(new MenuItem({
-      label: '↗️ AETHER Share Sheet & QR Code',
+      label: 'Share and QR Code',
       click: () => browserWindow.webContents.send('trigger-share-sheet')
     }));
 
     menu.append(new MenuItem({
-      label: '💡 AETHER Notes',
+      label: 'Notes',
       accelerator: 'CmdOrCtrl+Alt+N',
       click: () => browserWindow.webContents.send('trigger-quick-notes')
     }));
 
     menu.append(new MenuItem({
-      label: '🧹 Clear Browsing Data...',
+      label: 'Clear Browsing Data...',
       accelerator: 'CmdOrCtrl+Shift+Delete',
       click: () => browserWindow.webContents.send('trigger-clear-browsing-data')
     }));
@@ -547,11 +514,12 @@ class MenuManager {
 
     menu.append(new MenuItem({
       label: 'Settings',
+      accelerator: 'CmdOrCtrl+,',
       click: () => tabController?.createTab('aether://settings')
     }));
 
     menu.append(new MenuItem({
-      label: 'Exit AETHER',
+      label: 'Quit AETHER',
       click: () => {
         const { app } = require('electron');
         app.quit();

@@ -1,6 +1,6 @@
 /**
  * AETHER Universal Command Palette (Arc / Raycast-style)
- * Instant fuzzy action launcher & tab switcher invoked with Ctrl+K / Cmd+K
+ * Instant fuzzy action launcher & tab switcher opened with Ctrl+K / Cmd+K
  */
 
 const CommandPalette = {
@@ -9,21 +9,14 @@ const CommandPalette = {
   filteredCommands: [],
 
   init() {
-    // Global keyboard shortcut: Ctrl+K or Cmd+K
-    window.addEventListener('keydown', (e) => {
-      const isCtrlOrCmd = e.ctrlKey || e.metaKey;
-      if (isCtrlOrCmd && !e.shiftKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        this.toggle();
-      }
-    });
+    // Opened by the main process (see electron/shortcuts.js)
   },
 
   getAllCommands() {
     const list = [
       { id: 'new-tab', title: 'New Tab', category: 'Tabs', icon: '📄', shortcut: 'Ctrl+T', run: () => IpcClient.createTab('aether://newtab') },
       { id: 'new-window', title: 'New Window', category: 'Window', icon: '🪟', shortcut: 'Ctrl+N', run: () => IpcClient.createNewWindow() },
-      { id: 'new-private', title: 'New Private / Incognito Window', category: 'Window', icon: '🕶️', shortcut: 'Ctrl+Shift+N', run: () => IpcClient.createPrivate() },
+      { id: 'new-private', title: 'New Private / Incognito Window', category: 'Window', icon: '🕶️', shortcut: 'Ctrl+Shift+N', run: () => IpcClient.createPrivateWindow() },
       { id: 'reading-list', title: 'Open Reading List (Read Later)', category: 'Tools', icon: '📖', run: () => App.openReadingList() },
       { id: 'passwords', title: 'Open Passwords Vault & Generator', category: 'Security', icon: '🔑', run: () => App.openPasswordsVault() },
       { id: 'bookmarks', title: 'Open Bookmarks Vault', category: 'Navigation', icon: '⭐', shortcut: 'Ctrl+Shift+O', run: () => IpcClient.createTab('aether://bookmarks') },
@@ -34,8 +27,8 @@ const CommandPalette = {
       { id: 'split-screen', title: 'Toggle Split Screen Dual View', category: 'View', icon: '🪟', run: () => App.toggleSplitScreen() },
       { id: 'device-mode', title: 'Toggle Mobile / Desktop Site (Device View)', category: 'View', icon: '📱', shortcut: 'Ctrl+Shift+M', run: () => App.toggleDeviceMode() },
       { id: 'reader-mode', title: 'Toggle Distraction-Free Reader Mode', category: 'View', icon: '📖', shortcut: 'Ctrl+Alt+R', run: () => App.toggleReaderMode(State.activeTabId) },
-      { id: 'read-aloud', title: 'Edge Read Aloud (Speech Synthesizer)', category: 'Accessibility', icon: '🔊', shortcut: 'Ctrl+Shift+U', run: () => SpeechEngine.togglePlayPause() },
-      { id: 'ai-panel', title: 'AETHER Intelligence Side Panel', category: 'AI', icon: '✨', shortcut: 'Ctrl+Shift+A', run: () => AiPanel.toggle() },
+      { id: 'read-aloud', title: 'Read Aloud (Speech Synthesizer)', category: 'Accessibility', icon: '🔊', shortcut: 'Ctrl+Shift+U', run: () => SpeechEngine.togglePlayPause() },
+      { id: 'ai-panel', title: 'AETHER Intelligence Side Panel', category: 'AI', icon: '✨', shortcut: 'Ctrl+Shift+Space', run: () => AiPanel.toggle() },
       { id: 'quick-notes', title: 'AETHER Notes & Checklists', category: 'Tools', icon: '💡', shortcut: 'Ctrl+Alt+N', run: () => App.toggleQuickNotes() },
       { id: 'task-manager', title: 'AETHER Pulse Task Manager (CPU & RAM)', category: 'System', icon: '⚡', shortcut: 'Shift+Esc', run: () => App.openTaskManager() },
       { id: 'eyedropper', title: 'Eyedropper / Screen Color Picker', category: 'Tools', icon: '🎨', run: () => App.openEyedropper() },
@@ -132,7 +125,7 @@ const CommandPalette = {
             <span class="cp-item-title">${Utils.escapeHtml(cmd.title)}</span>
           </div>
           <div class="cp-item-right">
-            ${cmd.shortcut ? `<kbd class="cp-shortcut">${cmd.shortcut}</kbd>` : ''}
+            ${cmd.shortcut ? `<kbd class="cp-shortcut">${App.macKeys(cmd.shortcut)}</kbd>` : ''}
             <span class="cp-category-badge">${cmd.category}</span>
           </div>
         </div>

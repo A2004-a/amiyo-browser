@@ -1,17 +1,10 @@
 const storageManager = require('./storage-manager');
+const SearchEngines = require('../src/js/search-engines');
 
 class NavigationController {
   constructor() {
-    this.searchEngines = {
-      google: 'https://www.google.com/search?q=%s',
-      bing: 'https://www.bing.com/search?q=%s',
-      duckduckgo: 'https://duckduckgo.com/?q=%s',
-      yahoo: 'https://search.yahoo.com/search?p=%s',
-      ecosia: 'https://www.ecosia.org/search?q=%s',
-      yandex: 'https://yandex.com/search/?text=%s'
-    };
-    // Fast in-memory LRU suggestion cache (5-minute TTL)
-    this.suggestionCache = new Map();
+    this.searchEngines = Object.fromEntries(SearchEngines.ENGINES.map(e => [e.id, e.url]));
+    this.suggestionCache = new Map(); // "engine:query" -> { timestamp, results }
   }
 
   isInternalUrl(url) {
@@ -20,67 +13,12 @@ class NavigationController {
   }
 
   isDirectUrl(input) {
-    if (!input || typeof input !== 'string') return false;
-    const trimmed = input.trim();
-    if (!trimmed || trimmed.includes(' ')) return false;
-
-    // Has scheme: http://, https://, file://, ftp://, aether://, amiyo://
-    if (/^[a-zA-Z]+:\/\//i.test(trimmed)) return true;
-
-    // Localhost or IPv4 loopback / LAN
-    if (/^localhost(:\d+)?(\/.*)?$/i.test(trimmed) || /^127\.0\.0\.1(:\d+)?(\/.*)?$/.test(trimmed) || /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?(\/.*)?$/.test(trimmed)) return true;
-
-    // Starts with www.
-    if (/^www\./i.test(trimmed)) return true;
-
-    // Domain structure with valid dot: e.g. scholarship.up.gov.in, domain.com, sub.domain.co.uk/path
-    const hostPart = trimmed.split('/')[0].split('?')[0].split(':')[0];
-    if (hostPart.includes('.') && !hostPart.startsWith('.') && !hostPart.endsWith('.')) {
-      const parts = hostPart.split('.');
-      const tld = parts[parts.length - 1];
-      if (tld.length >= 2 && /^[a-zA-Z0-9]+$/.test(tld)) {
-        return true;
-      }
-    }
-
-    return false;
+    return SearchEngines.isDirectUrl(input);
   }
 
   resolveBang(input) {
-    if (!input || typeof input !== 'string') return null;
-    const trimmed = input.trim();
-    const bangMatch = trimmed.match(/^!([a-zA-Z0-9]+)\s+(.+)$/);
-    if (!bangMatch) return null;
-
-    const bang = bangMatch[1].toLowerCase();
-    const q = bangMatch[2].trim();
-    const encQ = encodeURIComponent(q);
-
-    const bangMap = {
-      g: () => this.buildSearchUrl(q, 'google'),
-      d: () => this.buildSearchUrl(q, 'duckduckgo'),
-      ddg: () => this.buildSearchUrl(q, 'duckduckgo'),
-      b: () => this.buildSearchUrl(q, 'bing'),
-      e: () => this.buildSearchUrl(q, 'ecosia'),
-      y: () => `https://www.youtube.com/results?search_query=${encQ}`,
-      yt: () => `https://www.youtube.com/results?search_query=${encQ}`,
-      w: () => `https://en.wikipedia.org/wiki/Special:Search?search=${encQ}`,
-      wiki: () => `https://en.wikipedia.org/wiki/Special:Search?search=${encQ}`,
-      gh: () => `https://github.com/search?q=${encQ}`,
-      r: () => `https://www.reddit.com/search/?q=${encQ}`,
-      so: () => `https://stackoverflow.com/search?q=${encQ}`,
-      a: () => `https://www.amazon.com/s?k=${encQ}`,
-      m: () => `https://www.google.com/maps/search/${encQ}`,
-      maps: () => `https://www.google.com/maps/search/${encQ}`,
-      t: () => `https://twitter.com/search?q=${encQ}`,
-      npm: () => `https://www.npmjs.com/search?q=${encQ}`,
-      mdn: () => `https://developer.mozilla.org/en-US/search?q=${encQ}`
-    };
-
-    if (bangMap[bang]) {
-      return bangMap[bang]();
-    }
-    return null;
+    const match = SearchEngines.matchBang(input);
+    return match ? SearchEngines.buildUrl(match.engine, match.query) : null;
   }
 
   resolveCustomEngine(input, customEnginesList = null) {
@@ -159,44 +97,24 @@ class NavigationController {
       return customResolved;
     }
 
-    // Check for standard protocols
-    if (/^[a-zA-Z]+:\/\//.test(trimmed)) {
-      return trimmed;
-    }
+    // Anything with a scheme is used as typed, except script URLs
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+    if (/^about:blank$/i.test(trimmed)) return 'about:blank';
 
-    // Check for localhost or IP
-    if (/^localhost(:\d+)?(\/.*)?$/i.test(trimmed) || /^127\.0\.0\.1(:\d+)?(\/.*)?$/.test(trimmed) || /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?(\/.*)?$/.test(trimmed)) {
-      return `http://${trimmed}`;
-    }
-
-    // Check if starts with www.
-    if (/^www\./i.test(trimmed)) {
-      return `https://${trimmed}`;
-    }
-
-    // Check if looks like a valid domain or IP
-    // e.g. scholarship.up.gov.in, domain.com, sub.domain.co.uk/path, 192.168.1.1:8080
-    if (!trimmed.includes(' ') && this.isDirectUrl(trimmed)) {
-      return `https://${trimmed}`;
+    if (this.isDirectUrl(trimmed)) {
+      let host = trimmed.split(/[/?#]/)[0];
+      host = host.startsWith('[') ? host.replace(/\]:\d+$/, ']') : host.replace(/:\d+$/, '');
+      return `${SearchEngines.isLocalHost(host) || /^[\d.]+$/.test(host) ? 'http' : 'https'}://${trimmed}`;
     }
 
     // Otherwise treat as search query
     return this.buildSearchUrl(trimmed, customSearchEngine);
   }
 
-  buildSearchUrl(query, customEngine) {
+  buildSearchUrl(query, engineId) {
     const settings = storageManager.getSettings();
-    const engine = (customEngine || settings.searchEngine || 'google').toLowerCase();
-
-    let template = this.searchEngines[engine];
-    if (engine === 'custom' && settings.customSearchUrl) {
-      template = settings.customSearchUrl;
-    }
-    if (!template) {
-      template = this.searchEngines.google;
-    }
-
-    return template.split('%s').join(encodeURIComponent(query));
+    const engine = SearchEngines.current(engineId ? { ...settings, searchEngine: engineId } : settings);
+    return SearchEngines.buildUrl(engine, query);
   }
 
   getCleanUrl(rawUrl) {
@@ -207,7 +125,7 @@ class NavigationController {
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
         'fbclid', 'gclid', 'gclsrc', 'dclid', 'msclkid', 'twclid', 'yclid', 'zanpid',
         'mc_eid', 'igshid', '_hsenc', '_hsmi', 'wickedid', 'rb_clickid', 's_kwcid',
-        '_ga', '_gl', 'ref_src', 'ref_url', 'mkt_tok', 'trk', 'tracking_id', 'gdfms', 'gdftrk', 'gdffi'
+        '_ga', '_gl', 'ref_src', 'ref_url', 'mkt_tok', 'gdfms', 'gdftrk', 'gdffi'
       ];
       trackers.forEach(param => u.searchParams.delete(param));
       return u.toString();
@@ -228,7 +146,7 @@ class NavigationController {
       return { isSecure: false, type: 'insecure', text: 'Connection is not secure' };
     }
     if (url.startsWith('file://')) {
-      return { isSecure: true, type: 'file', text: 'Local File' };
+      return { isSecure: false, type: 'file', text: 'File on this computer' };
     }
     return { isSecure: false, type: 'unknown', text: 'Unknown' };
   }
@@ -302,133 +220,79 @@ class NavigationController {
       const directUrl = this.resolveUrl(query);
       suggestions.unshift({
         type: 'navigate',
-        title: `🌐 Open ${query} directly`,
+        title: `Open ${query}`,
         url: directUrl,
         query: query,
         isDirect: true
       });
     } else {
-      const settings = storageManager.getSettings();
-      const currentEngine = (settings.searchEngine || 'google').toLowerCase();
-      const searchUrl = this.buildSearchUrl(q, currentEngine);
-      const engineNames = {
-        google: 'Google',
-        duckduckgo: 'DuckDuckGo',
-        bing: 'Bing',
-        yahoo: 'Yahoo',
-        ecosia: 'Ecosia',
-        yandex: 'Yandex'
-      };
-      const engineName = engineNames[currentEngine] || 'Web';
+      const bang = SearchEngines.matchBang(query);
+      const engine = bang ? bang.engine : SearchEngines.current(storageManager.getSettings());
+      const text = bang ? bang.query : query.trim();
       suggestions.unshift({
         type: 'search',
-        title: `Search ${engineName} for "${query}"`,
-        url: searchUrl,
-        query: query,
-        engine: currentEngine
+        title: `Search ${engine.name} for "${text}"`,
+        url: SearchEngines.buildUrl(engine, text),
+        query: text,
+        engine: engine.id
       });
     }
 
     return suggestions.slice(0, 8);
   }
 
-  fetchSearchSuggestions(query, engine = 'google') {
-    const normalizedEngine = (engine || 'google').toLowerCase();
-    const cacheKey = `${normalizedEngine}:${query.toLowerCase()}`;
+  /**
+   * Live suggestions from the chosen engine only. Requests go through the tab's
+   * own session, so they follow the proxy setting and send no cookies.
+   */
+  async fetchSearchSuggestions(query, engineId = 'google', fetcher = null) {
+    const engine = SearchEngines.get(engineId);
+    const url = engine && SearchEngines.buildSuggestUrl(engine, query);
+    if (!url) return [];
+
+    const cacheKey = `${engine.id}:${query.toLowerCase()}`;
     const cached = this.suggestionCache.get(cacheKey);
-    if (cached && (Date.now() - cached.timestamp < 300000)) { // 5-minute TTL
-      return Promise.resolve(cached.results);
+    if (cached && Date.now() - cached.timestamp < 300000) return cached.results;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    try {
+      const res = await (fetcher || fetch)(url, { credentials: 'omit', signal: controller.signal });
+      if (!res.ok) return [];
+      const results = SearchEngines.parseSuggestions(await res.json()).slice(0, 10);
+      if (this.suggestionCache.size > 300) this.suggestionCache.delete(this.suggestionCache.keys().next().value);
+      this.suggestionCache.set(cacheKey, { timestamp: Date.now(), results });
+      return results;
+    } catch (e) {
+      return [];
+    } finally {
+      clearTimeout(timer);
     }
-
-    return new Promise((resolve) => {
-      const https = require('https');
-      let url = `https://suggestqueries.google.com/complete/search?client=chrome&q=${encodeURIComponent(query)}`;
-
-      if (normalizedEngine === 'duckduckgo') {
-        url = `https://duckduckgo.com/ac/?q=${encodeURIComponent(query)}&type=list`;
-      } else if (normalizedEngine === 'bing') {
-        url = `https://api.bing.com/osjson.aspx?query=${encodeURIComponent(query)}`;
-      } else if (normalizedEngine === 'yahoo') {
-        url = `https://search.yahoo.com/sugg/gossip/gossip-us-ura/?output=sd1&command=${encodeURIComponent(query)}`;
-      } else if (normalizedEngine === 'ecosia') {
-        url = `https://ac.ecosia.org/autocomplete?q=${encodeURIComponent(query)}&type=list`;
-      }
-
-      const saveAndResolve = (results) => {
-        if (this.suggestionCache.size > 500) {
-          const firstKey = this.suggestionCache.keys().next().value;
-          this.suggestionCache.delete(firstKey);
-        }
-        this.suggestionCache.set(cacheKey, { timestamp: Date.now(), results });
-        resolve(results);
-      };
-
-      const req = https.get(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, timeout: 600 }, (res) => {
-        let data = '';
-        res.on('data', chunk => data += chunk);
-        res.on('end', () => {
-          try {
-            const parsed = JSON.parse(data);
-            if (Array.isArray(parsed)) {
-              if (Array.isArray(parsed[1])) {
-                return saveAndResolve(parsed[1].map(x => typeof x === 'string' ? x : x.phrase || x.suggestion || '').filter(Boolean));
-              }
-              // DuckDuckGo array of objects fallback
-              if (parsed.length > 0 && typeof parsed[0] === 'object' && parsed[0].phrase) {
-                return saveAndResolve(parsed.map(p => p.phrase).filter(Boolean));
-              }
-            } else if (parsed && Array.isArray(parsed.r)) {
-              // Yahoo format
-              return saveAndResolve(parsed.r.map(item => item.k).filter(Boolean));
-            }
-          } catch (e) { }
-          saveAndResolve([]);
-        });
-      });
-      req.on('error', () => resolve([]));
-      req.on('timeout', () => {
-        req.destroy();
-        resolve([]);
-      });
-    });
   }
 
-  async getSuggestionsAsync(query, isPrivate = false) {
+  // Never send keystrokes from private windows, addresses, or when the setting is off.
+  shouldFetchOnline(query, isPrivate) {
+    const q = (query || '').trim();
+    if (isPrivate || q.length < 2 || q.length > 100 || q.startsWith('@')) return false;
+    if (storageManager.getSettings().searchSuggestions === false) return false;
+    return !this.isDirectUrl(q) && !/^[a-z][a-z0-9+.-]*:/i.test(q);
+  }
+
+  async getSuggestionsAsync(query, isPrivate = false, fetcher = null) {
     const local = this.getOmniboxSuggestions(query, isPrivate);
-    if (!query || typeof query !== 'string') return local;
-    const q = query.trim();
-    if (!q || q.startsWith('http://') || q.startsWith('https://') || q.startsWith('amiyo://') || q.startsWith('aether://')) {
-      return local;
-    }
+    if (typeof query !== 'string' || !this.shouldFetchOnline(query, isPrivate)) return local;
 
-    try {
-      const settings = storageManager.getSettings();
-      const engine = (settings.searchEngine || 'google').toLowerCase();
-      const onlineQueries = await this.fetchSearchSuggestions(q, engine);
-      if (onlineQueries && onlineQueries.length > 0) {
-        const enriched = [local[0]]; // Primary search query with active engine
-        for (const oQuery of onlineQueries) {
-          if (oQuery && oQuery.toLowerCase() !== q.toLowerCase()) {
-            enriched.push({
-              type: 'search',
-              title: oQuery,
-              url: this.buildSearchUrl(oQuery, engine),
-              query: oQuery,
-              engine: engine
-            });
-            if (enriched.length >= 6) break;
-          }
-        }
-        // Append history/bookmarks
-        for (let i = 1; i < local.length; i++) {
-          if (enriched.length >= 8) break;
-          enriched.push(local[i]);
-        }
-        return enriched;
-      }
-    } catch (e) {}
+    const bang = SearchEngines.matchBang(query);
+    const engine = bang ? bang.engine : SearchEngines.current(storageManager.getSettings());
+    const text = bang ? bang.query : query.trim();
+    const online = await this.fetchSearchSuggestions(text, engine.id, fetcher);
 
-    return local;
+    const saved = local.slice(1);
+    const extra = online
+      .filter(s => s.toLowerCase() !== text.toLowerCase())
+      .map(s => ({ type: 'search', title: s, url: SearchEngines.buildUrl(engine, s), query: s, engine: engine.id }));
+    // Top saved pages first, then what the engine suggests, then the rest
+    return [local[0], ...saved.slice(0, 2), ...extra.slice(0, 5), ...saved.slice(2)].filter(Boolean).slice(0, 8);
   }
 }
 

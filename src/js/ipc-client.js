@@ -11,6 +11,7 @@ const IpcClient = {
   createPrivate() { return this.api.window.createPrivate(); },
   newWindow(isPrivate = false) { return isPrivate ? this.createPrivate() : this.createNewWindow(); },
   isPrivate() { return this.api.window.isPrivate ? this.api.window.isPrivate() : Promise.resolve(false); },
+  createPrivateWindow() { return this.api.window.createPrivate(); },
   toggleFullscreen() { return this.api.window.toggleFullscreen(); },
   setTopOffset(offset) { return this.api.window.setTopOffset(offset); },
   setLeftOffset(offset) { return this.api.window.setLeftOffset ? this.api.window.setLeftOffset(offset) : Promise.resolve(); },
@@ -71,6 +72,8 @@ const IpcClient = {
   // Permissions
   getPermissions() { return this.api.permissions.get(); },
   setPermission(origin, perm, state) { return this.api.permissions.set(origin, perm, state); },
+
+  resetPermissions(origin) { return this.api.permissions.reset(origin); },
 
   // Find in page
   find(tabId, text, options) { return this.api.find.start(tabId, text, options); },
@@ -179,7 +182,6 @@ const IpcClient = {
 
   // Picture-in-Picture
   togglePip(tabId) { return this.api.pip?.toggle ? this.api.pip.toggle(tabId) : Promise.resolve({ active: false }); },
-  sendPipAction(action) { if (this.api.pip?.action) this.api.pip.action(action); },
 
   // Reading List
   getReadingList() { return this.api.readingList?.get ? this.api.readingList.get() : Promise.resolve([]); },
@@ -200,36 +202,6 @@ const IpcClient = {
   // Network Diagnostics
   pingDiagnostics() { return this.api.diagnostics?.ping ? this.api.diagnostics.ping() : Promise.resolve({ online: navigator.onLine }); },
 
-  // AETHER Secure VPN
-  getVpnStatus() { return this.api.vpn?.getStatus ? this.api.vpn.getStatus() : Promise.resolve({ connected: false }); },
-  connectVpn(locId) { return this.api.vpn?.connect ? this.api.vpn.connect(locId) : Promise.resolve({ connected: false }); },
-  disconnectVpn() { return this.api.vpn?.disconnect ? this.api.vpn.disconnect() : Promise.resolve({ connected: false }); },
-  toggleVpn(locId) { return this.api.vpn?.toggle ? this.api.vpn.toggle(locId) : Promise.resolve({ connected: false }); },
-  setVpnLocation(locId) { return this.api.vpn?.setLocation ? this.api.vpn.setLocation(locId) : Promise.resolve(); },
-  getVpnLocations() { return this.api.vpn?.getLocations ? this.api.vpn.getLocations() : Promise.resolve([]); },
-  setVpnKillSwitch(val) { return this.api.vpn?.setKillSwitch ? this.api.vpn.setKillSwitch(val) : Promise.resolve(); },
-  setVpnDnsLeakProtection(val) { return this.api.vpn?.setDnsLeakProtection ? this.api.vpn.setDnsLeakProtection(val) : Promise.resolve(); },
-  setVpnWebRtcProtection(val) { return this.api.vpn?.setWebRtcProtection ? this.api.vpn.setWebRtcProtection(val) : Promise.resolve(); },
-  setVpnAutoConnect(val) { return this.api.vpn?.setAutoConnect ? this.api.vpn.setAutoConnect(val) : Promise.resolve(); },
-  addVpnBypassDomain(dom) { return this.api.vpn?.addBypassDomain ? this.api.vpn.addBypassDomain(dom) : Promise.resolve([]); },
-  removeVpnBypassDomain(dom) { return this.api.vpn?.removeBypassDomain ? this.api.vpn.removeBypassDomain(dom) : Promise.resolve([]); },
-  measureVpnLatency() { return this.api.vpn?.measureLatency ? this.api.vpn.measureLatency() : Promise.resolve(20); },
-  setVpnMultiHop(enabled, entryId, exitId) { return this.api.vpn?.setMultiHop ? this.api.vpn.setMultiHop(enabled, entryId, exitId) : Promise.resolve(); },
-  setVpnRotatingIp(enabled, interval) { return this.api.vpn?.setRotatingIp ? this.api.vpn.setRotatingIp(enabled, interval) : Promise.resolve(); },
-  rotateVpnIpNow() { return this.api.vpn?.rotateIpNow ? this.api.vpn.rotateIpNow() : Promise.resolve(null); },
-  setVpnThreatProtection(enabled) { return this.api.vpn?.setThreatProtection ? this.api.vpn.setThreatProtection(enabled) : Promise.resolve(); },
-  setVpnObfuscation(enabled) { return this.api.vpn?.setObfuscation ? this.api.vpn.setObfuscation(enabled) : Promise.resolve(); },
-  setVpnTorOverVpn(enabled) { return this.api.vpn?.setTorOverVpn ? this.api.vpn.setTorOverVpn(enabled) : Promise.resolve(); },
-  setVpnSplitTunnelMode(mode) { return this.api.vpn?.setSplitTunnelMode ? this.api.vpn.setSplitTunnelMode(mode) : Promise.resolve(); },
-  addVpnOnlyDomain(dom) { return this.api.vpn?.addOnlyVpnDomain ? this.api.vpn.addOnlyVpnDomain(dom) : Promise.resolve([]); },
-  removeVpnOnlyDomain(dom) { return this.api.vpn?.removeOnlyVpnDomain ? this.api.vpn.removeOnlyVpnDomain(dom) : Promise.resolve([]); },
-  setVpnProtocol(proto) { return this.api.vpn?.setProtocol ? this.api.vpn.setProtocol(proto) : Promise.resolve(); },
-  setVpnTurboAccelerator(val) { return this.api.vpn?.setTurboAccelerator ? this.api.vpn.setTurboAccelerator(val) : Promise.resolve(); },
-  runVpnSpeedTest() { return this.api.vpn?.runSpeedTest ? this.api.vpn.runSpeedTest() : Promise.resolve({ downloadMbps: 180, uploadMbps: 90, pingMs: 25 }); },
-  checkVpnIpReputation() { return this.api.vpn?.checkIpReputation ? this.api.vpn.checkIpReputation() : Promise.resolve({ trustScore: 100, blacklistsFlagged: 0 }); },
-  setVpnPostQuantum(val) { return this.api.vpn?.setPostQuantum ? this.api.vpn.setPostQuantum(val) : Promise.resolve(); },
-  pauseVpn(minutes) { return this.api.vpn?.pause ? this.api.vpn.pause(minutes) : Promise.resolve(); },
-  resumeVpn() { return this.api.vpn?.resume ? this.api.vpn.resume() : Promise.resolve(); },
-  setVpnThreatLevel(level) { return this.api.vpn?.setThreatLevel ? this.api.vpn.setThreatLevel(level) : Promise.resolve(); }
+  // Opens the folder where downloads are saved
+  openDownloadDir() { return this.api.downloads.openDir(); }
 };
-

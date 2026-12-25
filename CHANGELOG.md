@@ -2,6 +2,33 @@
 
 All notable changes to AETHER Browser will be documented in this file.
 
+## 2.0.0 (25 December 2026)
+
+### Added
+- **AI Connections (MCP).** Claude Code, Codex, OpenCode and other MCP tools can use the browser through 19 tools. Off by default, this computer only, protected by a token. AI tabs have separate storage; your own tabs are reachable only if you share them.
+- **Community filter lists.** About 165,000 rules from EasyList, EasyPrivacy and uBlock Origin replace the small built-in list, and update by themselves. A list that would break ordinary sites fails a self-test and is not used.
+- **Dangerous site warning** from phishing and malware lists, checked on this computer.
+- **Saved logins.** AETHER offers to save a password after you sign in, and fills it in when you ask, only on the site it was saved for.
+- **Extensions** from an unpacked folder.
+- **Update notice** when a newer release is on GitHub.
+
+### Fixed after the 2.0.0 installers were built (source only)
+- The copy run from source has its own Keychain entry, so it no longer asks for the login password to open the installed app's entry.
+
+### Known limits
+- Without an Apple certificate, macOS may ask for the login password once after each new version that uses saved passwords.
+- Extensions that need Chrome's own toolbar, tabs or account features may not work, and the Chrome Web Store cannot install.
+- No sync between devices, and updates are installed by hand: both need a server or a signing certificate.
+
+## [1.4.0] - 2026-12-25
+
+- Added 16 search engines and 11 site shortcuts (`!w`, `!yt`, `!gh`).
+- Replaced the simulated VPN with real proxy support (Tor, SOCKS, HTTP).
+- Encrypted saved passwords and the AI key; turned the sandbox back on.
+- Fixed popups, permissions, back/forward, dialogs, crash recovery and history clearing.
+- Mac: native menus and shortcuts, new icon, DMGs for Apple Silicon and Intel.
+- Full list: [docs/BROWSER_AUDIT.md](docs/BROWSER_AUDIT.md).
+
 ## [1.1.0] - 2026-11-15
 
 ### Added & Enhanced

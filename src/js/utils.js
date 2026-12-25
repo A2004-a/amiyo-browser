@@ -1,4 +1,14 @@
 const Utils = {
+  isMac: typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent || ''),
+
+  // shortcut('D') -> "⌘D" on a Mac, "Ctrl+D" elsewhere
+  shortcut(keys) {
+    if (!this.isMac) return `Ctrl+${keys}`;
+    const parts = keys.split('+');
+    const symbols = { Shift: '⇧', Alt: '⌥', Ctrl: '⌃' };
+    return parts.slice(0, -1).map(k => symbols[k] || k).join('') + '⌘' + parts[parts.length - 1];
+  },
+
   formatBytes(bytes) {
     if (!bytes || bytes === 0) return '0 B';
     const k = 1024;
@@ -34,13 +44,49 @@ const Utils = {
   },
 
   escapeHtml(str) {
-    if (!str) return '';
-    return str
+    if (str === null || str === undefined) return '';
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  },
+
+  extractHostname(url) {
+    try { return new URL(url).hostname; } catch (e) { return ''; }
+  },
+
+  // Article text from a web page is shown inside the browser's own window, so
+  // rebuild it from a short list of harmless tags and drop everything else.
+  sanitizeArticle(html, baseUrl) {
+    const allowed = new Set(['P', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'B', 'STRONG', 'I', 'EM', 'CODE', 'PRE', 'BR', 'FIGURE', 'FIGCAPTION', 'SUP', 'SUB', 'IMG', 'A', 'SPAN']);
+    const dropped = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'SVG', 'MATH', 'FORM', 'LINK', 'META']);
+    const absolute = value => { try { const u = new URL(value, baseUrl); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; } };
+    const copy = (from, to) => {
+      for (const node of from.childNodes) {
+        if (node.nodeType === 3) to.append(node.data);
+        if (node.nodeType !== 1 || dropped.has(node.tagName.toUpperCase())) continue;
+        if (!allowed.has(node.tagName)) { copy(node, to); continue; }
+        const el = document.createElement(node.tagName);
+        if (node.tagName === 'IMG') {
+          const src = absolute(node.getAttribute('src') || '');
+          if (!src) continue;
+          el.src = src;
+          el.alt = node.getAttribute('alt') || '';
+          el.loading = 'lazy';
+        }
+        if (node.tagName === 'A') {
+          const href = absolute(node.getAttribute('href') || '');
+          if (href) { el.href = href; el.target = '_blank'; }
+        }
+        copy(node, el);
+        to.append(el);
+      }
+    };
+    const out = document.createElement('div');
+    copy(new DOMParser().parseFromString(html || '', 'text/html').body, out);
+    return out.innerHTML;
   },
 
   debounce(func, wait) {

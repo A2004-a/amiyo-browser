@@ -53,17 +53,8 @@ const Omnibox = {
       });
     }
 
-    this.vpnBtnEl = document.getElementById('vpn-tool-btn');
-    this.vpnBadgeEl = document.getElementById('vpn-badge');
-    this.vpnPopoverEl = document.getElementById('vpn-popover');
-
-    if (this.vpnBtnEl) {
-      this.vpnBtnEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.toggleVpnPopover();
-      });
-      this.updateVpnBadge();
-    }
+    ProxyPopover.init();
+    ConnectSettings.init();
 
     this.shieldsBtnEl = document.getElementById('shields-tool-btn');
     this.shieldsBadgeEl = document.getElementById('shields-badge');
@@ -89,7 +80,6 @@ const Omnibox = {
       // Auto select text on focus
       this.inputEl.addEventListener('focus', () => {
         this.inputEl.select();
-        this.fetchSuggestions(this.inputEl.value);
         if (this.clearBtnEl && this.inputEl.value) {
           this.clearBtnEl.classList.remove('hidden');
         }
@@ -117,9 +107,12 @@ const Omnibox = {
       // Input changes -> fetch suggestions (debounced)
       const debouncedSuggestions = Utils.debounce((val) => {
         this.fetchSuggestions(val);
-      }, 150);
+      }, 60);
 
       this.inputEl.addEventListener('input', (e) => {
+        this._typed = e.target.value;
+        this._canComplete = (e.inputType || '').startsWith('insert') && e.target.selectionEnd === e.target.value.length;
+        this.selectedIndex = -1;
         if (this.clearBtnEl) {
           this.clearBtnEl.classList.toggle('hidden', !e.target.value);
         }
@@ -143,21 +136,17 @@ const Omnibox = {
     if (document.activeElement !== this.inputEl) {
       if (tab.url === 'amiyo://newtab' || tab.url === 'aether://newtab') {
         this.inputEl.value = '';
-        const engineMap = {
-          google: 'Google',
-          duckduckgo: 'DuckDuckGo',
-          bing: 'Bing',
-          yahoo: 'Yahoo',
-          ecosia: 'Ecosia',
-          yandex: 'Yandex'
-        };
-        const current = (State.settings && State.settings.searchEngine) ? State.settings.searchEngine.toLowerCase() : 'google';
-        const label = engineMap[current] || 'the web';
+        const label = SearchEngines.current(State.settings).name;
         this.inputEl.placeholder = `Search with ${label} or enter address`;
       } else {
         this.inputEl.value = tab.url;
       }
     }
+
+    const notice = document.getElementById('popup-notice');
+    if (notice && notice.dataset.tabId !== tab.id) notice.remove();
+
+    ConnectSettings.onTabShown(tab);
 
     // Update Security Badge
     this.updateSecurityBadge(tab.url);
@@ -207,624 +196,6 @@ const Omnibox = {
       this.inputEl.focus();
       this.inputEl.select();
     }
-  },
-
-  closeVpnPopover() {
-    if (!this.vpnPopoverEl) return;
-    this.vpnPopoverEl.classList.add('hidden');
-    if (this.vpnLiveInterval) {
-      clearInterval(this.vpnLiveInterval);
-      this.vpnLiveInterval = null;
-    }
-    if (this._vpnCloseListener) {
-      document.removeEventListener('click', this._vpnCloseListener);
-      this._vpnCloseListener = null;
-    }
-    if (this._vpnEscListener) {
-      document.removeEventListener('keydown', this._vpnEscListener);
-      this._vpnEscListener = null;
-    }
-    const freeze = document.getElementById('freeze-backdrop');
-    if (freeze) {
-      freeze.classList.add('hidden');
-      freeze.style.backgroundImage = '';
-    }
-    if (IpcClient.setViewVisible) {
-      IpcClient.setViewVisible(true);
-    }
-  },
-
-  async updateVpnBadge() {
-    if (!this.vpnBtnEl || !this.vpnBadgeEl) return;
-    try {
-      const status = await IpcClient.getVpnStatus();
-      if (status && status.connected) {
-        this.vpnBtnEl.classList.add('active');
-        this.vpnBadgeEl.classList.remove('hidden');
-        this.vpnBadgeEl.classList.add('active');
-        this.vpnBadgeEl.textContent = status.location ? status.location.country : 'ON';
-        this.vpnBtnEl.title = `AETHER Secure VPN: Connected to ${status.location?.name || 'VPN'}`;
-      } else {
-        this.vpnBtnEl.classList.remove('active');
-        this.vpnBadgeEl.classList.remove('active');
-        this.vpnBadgeEl.classList.add('hidden');
-        this.vpnBtnEl.title = 'AETHER Secure VPN — Encrypted Tunnel & Virtual Location';
-      }
-    } catch (e) {}
-  },
-
-  async toggleVpnPopover() {
-    if (!this.vpnPopoverEl) return;
-    const isHidden = this.vpnPopoverEl.classList.contains('hidden');
-    if (!isHidden) {
-      this.closeVpnPopover();
-      return;
-    }
-
-    // Freeze-frame snapshot backdrop to prevent WebContentsView clipping
-    const tab = State.getActiveTab();
-    const isWeb = tab && !tab.isInternal && tab.url && tab.url.startsWith('http');
-    if (isWeb) {
-      try {
-        const res = await IpcClient.captureViewport(tab.id);
-        if (res && res.dataUrl) {
-          const freeze = document.getElementById('freeze-backdrop');
-          if (freeze) {
-            freeze.style.backgroundImage = `url(${res.dataUrl})`;
-            freeze.classList.remove('hidden');
-          }
-        }
-      } catch (e) {}
-      if (IpcClient.setViewVisible) {
-        await IpcClient.setViewVisible(false);
-      }
-    }
-
-    // Populate VPN UI with live status
-    const renderVpnUi = async () => {
-      const status = await IpcClient.getVpnStatus();
-      if (!status) return;
-
-      const statusText = document.getElementById('vpn-status-text');
-      const masterToggle = document.getElementById('vpn-master-toggle');
-      const locSelect = document.getElementById('vpn-location-select');
-      const ipVal = document.getElementById('vpn-ip-val');
-      const latencyVal = document.getElementById('vpn-latency-val');
-      const trafficVal = document.getElementById('vpn-traffic-val');
-      const emblem = this.vpnPopoverEl.querySelector('.vpn-emblem');
-      const killswitch = document.getElementById('vpn-killswitch-toggle');
-      const dnsleak = document.getElementById('vpn-dnsleak-toggle');
-      const webrtc = document.getElementById('vpn-webrtc-toggle');
-      const autoconnect = document.getElementById('vpn-autoconnect-toggle');
-      const chipsEl = document.getElementById('vpn-bypass-chips');
-
-      if (masterToggle) masterToggle.checked = !!status.connected;
-      if (emblem) emblem.classList.toggle('active', !!status.connected);
-
-      // Quick Connect Power Button
-      const powerBtn = document.getElementById('vpn-power-btn');
-      const powerLabel = document.getElementById('vpn-power-label');
-      if (powerBtn) {
-        powerBtn.classList.toggle('connected', !!status.connected);
-      }
-      if (powerLabel) {
-        if (status.connected) {
-          powerLabel.textContent = 'DISCONNECT';
-        } else if (status.connecting) {
-          powerLabel.textContent = 'CONNECTING...';
-        } else {
-          powerLabel.textContent = 'QUICK CONNECT';
-        }
-      }
-
-      if (statusText) {
-        if (status.connected) {
-          statusText.textContent = `Connected (${status.location?.name || 'Secure'})`;
-          statusText.style.color = '#10B981';
-        } else if (status.connecting) {
-          statusText.textContent = 'Securing tunnel...';
-          statusText.style.color = '#38BDF8';
-        } else {
-          statusText.textContent = 'Disconnected';
-          statusText.style.color = 'var(--text-muted)';
-        }
-      }
-
-      if (locSelect && status.location) {
-        locSelect.value = status.location.id || 'optimal';
-      }
-
-      if (ipVal) ipVal.textContent = status.connected ? status.virtualIp : 'Protected';
-      if (latencyVal) latencyVal.textContent = status.connected ? `${status.latency} ms` : '-- ms';
-      if (trafficVal) trafficVal.textContent = status.stats?.bytesFormatted || '0 KB';
-
-      // Session Duration & Down/Up Breakdown
-      const sessionTimeVal = document.getElementById('vpn-session-time-val');
-      const downUpVal = document.getElementById('vpn-down-up-val');
-      if (sessionTimeVal) sessionTimeVal.textContent = status.sessionDuration || '00:00';
-      if (downUpVal) downUpVal.textContent = `${status.stats?.downloadFormatted || '0 KB'} / ${status.stats?.uploadFormatted || '0 KB'}`;
-
-      // Pause / Snooze Bar State
-      const pauseBar = document.getElementById('vpn-pause-bar');
-      const resumeBtn = document.getElementById('vpn-resume-btn');
-      const pauseCountdown = document.getElementById('vpn-pause-countdown');
-      if (status.paused) {
-        if (resumeBtn) resumeBtn.classList.remove('hidden');
-        if (pauseCountdown) {
-          pauseCountdown.classList.remove('hidden');
-          pauseCountdown.textContent = status.pauseRemainingFormatted || '00:00';
-        }
-        if (powerBtn) powerBtn.classList.remove('connected');
-        if (powerLabel) powerLabel.textContent = 'RESUME';
-        if (statusText) {
-          statusText.textContent = `Paused (${status.pauseRemainingFormatted} left)`;
-          statusText.style.color = '#F59E0B';
-        }
-      } else {
-        if (resumeBtn) resumeBtn.classList.add('hidden');
-        if (pauseCountdown) pauseCountdown.classList.add('hidden');
-      }
-
-      // Turbo Accelerator Toggle
-      const turboToggle = document.getElementById('vpn-turbo-toggle');
-      if (turboToggle) turboToggle.checked = status.turboAccelerator?.enabled !== false;
-
-      // Post-Quantum Toggle
-      const quantumToggle = document.getElementById('vpn-quantum-toggle');
-      if (quantumToggle) quantumToggle.checked = status.postQuantum?.enabled !== false;
-
-      // Threat Filtering Level Select
-      const threatLevelSelect = document.getElementById('vpn-threat-level-select');
-      if (threatLevelSelect && status.threatProtection?.level) {
-        threatLevelSelect.value = status.threatProtection.level;
-      }
-
-      // IP Reputation Card
-      const trustBadge = document.getElementById('vpn-ip-trust-badge');
-      if (trustBadge) {
-        trustBadge.textContent = `${status.ipReputation?.trustScore || 100}% Clean`;
-      }
-
-      // Protocol indicator
-      const activeProtoVal = document.getElementById('vpn-active-proto-val');
-      if (activeProtoVal) {
-        activeProtoVal.textContent = status.protocol === 'stealth-tls' ? 'Stealth TLS' : (status.protocol === 'openvpn' ? 'OpenVPN' : 'WireGuard');
-      }
-
-      // Protocol Tabs active state
-      ['wireguard', 'stealth', 'openvpn'].forEach(p => {
-        const btn = document.getElementById(`vpn-proto-${p}`);
-        if (btn) {
-          const match = (p === 'stealth' && status.protocol === 'stealth-tls') || (p === status.protocol);
-          btn.classList.toggle('active', match);
-        }
-      });
-
-      // Multi-Hop (Double VPN)
-      const multihopToggle = document.getElementById('vpn-multihop-toggle');
-      const multihopDetails = document.getElementById('vpn-multihop-details');
-      const exitSelect = document.getElementById('vpn-exit-select');
-      const entryTag = document.getElementById('vpn-entry-tag');
-      if (entryTag && status.location) {
-        entryTag.textContent = `${status.location.flag || '🌍'} ${status.location.name || 'Entry Node'}`;
-      }
-      if (multihopToggle) multihopToggle.checked = !!status.multiHop?.enabled;
-      if (multihopDetails) multihopDetails.classList.toggle('hidden', !status.multiHop?.enabled);
-      if (exitSelect && status.multiHop?.exit) {
-        exitSelect.value = status.multiHop.exit.id;
-      }
-
-      // Rotating IP
-      const rotatingToggle = document.getElementById('vpn-rotating-toggle');
-      const rotationStatus = document.getElementById('vpn-rotation-status');
-      if (rotatingToggle) rotatingToggle.checked = !!status.rotatingIp?.enabled;
-      if (rotationStatus) {
-        rotationStatus.textContent = status.rotatingIp?.enabled ? `Rotated ${status.rotatingIp.rotationCount || 0}x` : 'Static';
-      }
-
-      // Threat, Stealth, Tor toggles
-      const threatToggle = document.getElementById('vpn-threat-toggle');
-      const stealthToggle = document.getElementById('vpn-stealth-toggle');
-      const torToggle = document.getElementById('vpn-tor-toggle');
-      if (threatToggle) threatToggle.checked = status.threatProtection?.enabled !== false;
-      if (stealthToggle) stealthToggle.checked = !!status.obfuscation;
-      if (torToggle) torToggle.checked = !!status.torOverVpn;
-
-      // Split Tunnel Mode
-      const splitModeSelect = document.getElementById('vpn-split-mode-select');
-      const addInput = document.getElementById('vpn-new-bypass-input');
-      if (splitModeSelect && status.splitTunnel?.mode) {
-        splitModeSelect.value = status.splitTunnel.mode;
-        if (addInput) {
-          addInput.placeholder = (status.splitTunnel.mode === 'only_vpn')
-            ? 'e.g. streaming.com (VPN only)'
-            : 'e.g. bank.com (bypass VPN)';
-        }
-      }
-
-      if (killswitch) killswitch.checked = status.killSwitch !== false;
-      if (dnsleak) dnsleak.checked = status.dnsLeakProtection !== false;
-      if (webrtc) webrtc.checked = status.webRtcProtection !== false;
-      if (autoconnect) autoconnect.checked = !!status.autoConnectPublicWifi;
-
-      if (chipsEl) {
-        const currentDomains = (status.splitTunnel?.mode === 'only_vpn')
-          ? (status.splitTunnel?.onlyVpnDomains || [])
-          : (status.bypassDomains || []);
-
-        chipsEl.innerHTML = currentDomains.map(d => `
-          <span class="vpn-chip">
-            ${Utils.escapeHtml(d)}
-            <span class="vpn-chip-del" data-domain="${Utils.escapeHtml(d)}">&times;</span>
-          </span>
-        `).join('');
-
-        chipsEl.querySelectorAll('.vpn-chip-del').forEach(btn => {
-          btn.onclick = async (e) => {
-            e.stopPropagation();
-            const dom = btn.getAttribute('data-domain');
-            if (status.splitTunnel?.mode === 'only_vpn') {
-              await IpcClient.removeVpnOnlyDomain(dom);
-            } else {
-              await IpcClient.removeVpnBypassDomain(dom);
-            }
-            renderVpnUi();
-          };
-        });
-      }
-
-      this.updateVpnBadge();
-    };
-
-    await renderVpnUi();
-
-    // Wire listeners once
-    const masterToggle = document.getElementById('vpn-master-toggle');
-    const locSelect = document.getElementById('vpn-location-select');
-    const killswitch = document.getElementById('vpn-killswitch-toggle');
-    const dnsleak = document.getElementById('vpn-dnsleak-toggle');
-    const webrtc = document.getElementById('vpn-webrtc-toggle');
-    const autoconnect = document.getElementById('vpn-autoconnect-toggle');
-    const addBtn = document.getElementById('vpn-add-bypass-btn');
-    const addInput = document.getElementById('vpn-new-bypass-input');
-
-    // Specialty Location Filter Pills
-    const pills = this.vpnPopoverEl.querySelectorAll('.vpn-pill');
-    pills.forEach(pill => {
-      pill.onclick = async () => {
-        pills.forEach(p => p.classList.remove('active'));
-        pill.classList.add('active');
-        const spec = pill.getAttribute('data-specialty');
-        const locs = await IpcClient.getVpnLocations(spec);
-        if (locSelect && locs) {
-          const currentVal = locSelect.value;
-          locSelect.innerHTML = locs.map(l => {
-            const label = l.id === 'optimal'
-              ? `${l.flag} ${l.name} (${l.region})`
-              : `${l.flag} ${l.name} [${l.latency}ms]`;
-            return `<option value="${l.id}">${label}</option>`;
-          }).join('');
-          locSelect.value = locs.some(l => l.id === currentVal) ? currentVal : (locs[0]?.id || 'optimal');
-        }
-      };
-    });
-
-    // Pause / Snooze Buttons
-    const snoozeBtns = this.vpnPopoverEl.querySelectorAll('.vpn-snooze-btn');
-    snoozeBtns.forEach(btn => {
-      btn.onclick = async () => {
-        const mins = parseInt(btn.getAttribute('data-pause')) || 5;
-        await IpcClient.pauseVpn(mins);
-        await renderVpnUi();
-      };
-    });
-
-    const resumeBtn = document.getElementById('vpn-resume-btn');
-    if (resumeBtn) {
-      resumeBtn.onclick = async () => {
-        await IpcClient.resumeVpn();
-        await renderVpnUi();
-      };
-    }
-
-    // Turbo Accelerator Toggle
-    const turboToggle = document.getElementById('vpn-turbo-toggle');
-    if (turboToggle) {
-      turboToggle.onchange = async () => {
-        await IpcClient.setVpnTurboAccelerator(turboToggle.checked);
-        await renderVpnUi();
-      };
-    }
-
-    // Speed Test Runner
-    const speedtestBtn = document.getElementById('vpn-speedtest-btn');
-    const speedResults = document.getElementById('vpn-speedtest-results');
-    const speedDown = document.getElementById('vpn-speed-down');
-    const speedUp = document.getElementById('vpn-speed-up');
-    const speedPing = document.getElementById('vpn-speed-ping');
-    const speedQuality = document.getElementById('vpn-speed-quality');
-    if (speedtestBtn) {
-      speedtestBtn.onclick = async () => {
-        speedtestBtn.disabled = true;
-        speedtestBtn.textContent = 'Testing...';
-        if (speedResults) speedResults.classList.remove('hidden');
-        if (speedDown) speedDown.textContent = '...';
-        if (speedUp) speedUp.textContent = '...';
-        if (speedPing) speedPing.textContent = '...';
-        try {
-          const res = await IpcClient.runVpnSpeedTest();
-          if (res) {
-            if (speedDown) speedDown.textContent = `${res.downloadMbps} Mbps`;
-            if (speedUp) speedUp.textContent = `${res.uploadMbps} Mbps`;
-            if (speedPing) speedPing.textContent = `${res.pingMs} ms (${res.jitterMs}ms jitter)`;
-            if (speedQuality) {
-              speedQuality.textContent = `✨ ${res.quality}`;
-              speedQuality.classList.remove('hidden');
-            }
-          }
-        } finally {
-          speedtestBtn.disabled = false;
-          speedtestBtn.textContent = 'Run Test';
-        }
-      };
-    }
-
-    // Post-Quantum Toggle
-    const quantumToggle = document.getElementById('vpn-quantum-toggle');
-    if (quantumToggle) {
-      quantumToggle.onchange = async () => {
-        await IpcClient.setVpnPostQuantum(quantumToggle.checked);
-        await renderVpnUi();
-      };
-    }
-
-    // Threat Filtering Sensitivity
-    const threatLevelSelect = document.getElementById('vpn-threat-level-select');
-    if (threatLevelSelect) {
-      threatLevelSelect.onchange = async () => {
-        await IpcClient.setVpnThreatLevel(threatLevelSelect.value);
-        await renderVpnUi();
-      };
-    }
-
-    // Protocol Tabs Listeners
-    const btnWg = document.getElementById('vpn-proto-wireguard');
-    const btnStealth = document.getElementById('vpn-proto-stealth');
-    const btnOpenvpn = document.getElementById('vpn-proto-openvpn');
-    if (btnWg) btnWg.onclick = async () => { await IpcClient.setVpnProtocol('wireguard'); await renderVpnUi(); };
-    if (btnStealth) btnStealth.onclick = async () => { await IpcClient.setVpnProtocol('stealth-tls'); await renderVpnUi(); };
-    if (btnOpenvpn) btnOpenvpn.onclick = async () => { await IpcClient.setVpnProtocol('openvpn'); await renderVpnUi(); };
-
-    // Multi-Hop Listeners
-    const multihopToggle = document.getElementById('vpn-multihop-toggle');
-    const exitSelect = document.getElementById('vpn-exit-select');
-    if (multihopToggle) {
-      multihopToggle.onchange = async () => {
-        const exitNode = exitSelect ? exitSelect.value : 'nl-ams';
-        await IpcClient.setVpnMultiHop(multihopToggle.checked, 'ch-zrh', exitNode);
-        await renderVpnUi();
-      };
-    }
-    if (exitSelect) {
-      exitSelect.onchange = async () => {
-        await IpcClient.setVpnMultiHop(true, 'ch-zrh', exitSelect.value);
-        await renderVpnUi();
-      };
-    }
-
-    // Rotating IP Listeners
-    const rotatingToggle = document.getElementById('vpn-rotating-toggle');
-    const rotateNowBtn = document.getElementById('vpn-rotate-now-btn');
-    if (rotatingToggle) {
-      rotatingToggle.onchange = async () => {
-        await IpcClient.setVpnRotatingIp(rotatingToggle.checked, 10);
-        await renderVpnUi();
-      };
-    }
-    if (rotateNowBtn) {
-      rotateNowBtn.onclick = async () => {
-        const ipVal = document.getElementById('vpn-ip-val');
-        if (ipVal) ipVal.textContent = 'Shuffling...';
-        rotateNowBtn.style.opacity = '0.6';
-        rotateNowBtn.disabled = true;
-        try {
-          await IpcClient.rotateVpnIpNow();
-        } finally {
-          rotateNowBtn.style.opacity = '1';
-          rotateNowBtn.disabled = false;
-        }
-        await renderVpnUi();
-      };
-    }
-
-    // Threat, Stealth, Tor Listeners
-    const threatToggle = document.getElementById('vpn-threat-toggle');
-    const stealthToggle = document.getElementById('vpn-stealth-toggle');
-    const torToggle = document.getElementById('vpn-tor-toggle');
-    if (threatToggle) threatToggle.onchange = async () => { await IpcClient.setVpnThreatProtection(threatToggle.checked); };
-    if (stealthToggle) stealthToggle.onchange = async () => { await IpcClient.setVpnObfuscation(stealthToggle.checked); };
-    if (torToggle) torToggle.onchange = async () => { await IpcClient.setVpnTorOverVpn(torToggle.checked); };
-
-    // Split Tunnel Mode Listener
-    const splitModeSelect = document.getElementById('vpn-split-mode-select');
-    if (splitModeSelect) {
-      splitModeSelect.onchange = async () => {
-        await IpcClient.setVpnSplitTunnelMode(splitModeSelect.value);
-        await renderVpnUi();
-      };
-    }
-
-    // Category Navigation Tabs
-    const catTabs = this.vpnPopoverEl.querySelectorAll('.vpn-cat-tab');
-    const panels = this.vpnPopoverEl.querySelectorAll('.vpn-panel');
-    catTabs.forEach(tab => {
-      tab.onclick = () => {
-        catTabs.forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        const targetId = `vpn-panel-${tab.getAttribute('data-vpn-tab')}`;
-        panels.forEach(p => {
-          const match = p.id === targetId;
-          p.classList.toggle('hidden', !match);
-          p.classList.toggle('active', match);
-        });
-      };
-    });
-
-    // Quick Connect Hero Power Button
-    const heroPowerBtn = document.getElementById('vpn-power-btn');
-    const triggerVpnToggle = async () => {
-      const powerLabel = document.getElementById('vpn-power-label');
-      const statusText = document.getElementById('vpn-status-text');
-      const isCurrentlyConnected = heroPowerBtn && heroPowerBtn.classList.contains('connected');
-      if (powerLabel) {
-        powerLabel.textContent = isCurrentlyConnected ? 'DISCONNECTING...' : 'CONNECTING...';
-      }
-      if (statusText) {
-        statusText.textContent = isCurrentlyConnected ? 'Closing tunnel...' : 'Securing tunnel...';
-        statusText.style.color = '#38BDF8';
-      }
-      const targetLoc = locSelect ? locSelect.value : null;
-      await IpcClient.toggleVpn(targetLoc);
-      await renderVpnUi();
-    };
-
-    if (heroPowerBtn) {
-      heroPowerBtn.onclick = triggerVpnToggle;
-    }
-
-    if (masterToggle) {
-      masterToggle.onchange = triggerVpnToggle;
-    }
-
-    if (locSelect) {
-      locSelect.onchange = async () => {
-        await IpcClient.setVpnLocation(locSelect.value);
-        await renderVpnUi();
-      };
-    }
-
-    if (killswitch) {
-      killswitch.onchange = async () => {
-        await IpcClient.setVpnKillSwitch(killswitch.checked);
-      };
-    }
-
-    if (dnsleak) {
-      dnsleak.onchange = async () => {
-        await IpcClient.setVpnDnsLeakProtection(dnsleak.checked);
-      };
-    }
-
-    if (webrtc) {
-      webrtc.onchange = async () => {
-        await IpcClient.setVpnWebRtcProtection(webrtc.checked);
-      };
-    }
-
-    if (autoconnect) {
-      autoconnect.onchange = async () => {
-        await IpcClient.setVpnAutoConnect(autoconnect.checked);
-      };
-    }
-
-    if (addBtn && addInput) {
-      addBtn.onclick = async () => {
-        const val = addInput.value.trim();
-        if (val) {
-          const mode = splitModeSelect ? splitModeSelect.value : 'bypass';
-          if (mode === 'only_vpn') {
-            await IpcClient.addVpnOnlyDomain(val);
-          } else {
-            await IpcClient.addVpnBypassDomain(val);
-          }
-          addInput.value = '';
-          await renderVpnUi();
-        }
-      };
-    }
-
-    // Explicit Close Button
-    const vpnCloseBtn = document.getElementById('vpn-close-btn');
-    if (vpnCloseBtn) {
-      vpnCloseBtn.onclick = (e) => {
-        e.stopPropagation();
-        this.closeVpnPopover();
-      };
-    }
-
-    // Dynamic right-alignment to VPN button
-    try {
-      if (this.vpnBtnEl && this.vpnPopoverEl) {
-        const btnRect = this.vpnBtnEl.getBoundingClientRect();
-        const omni = document.getElementById('omnibox-container');
-        if (omni) {
-          const omniRect = omni.getBoundingClientRect();
-          const offset = Math.max(8, Math.round(omniRect.right - btnRect.right - 6));
-          this.vpnPopoverEl.style.right = `${offset}px`;
-        }
-      }
-    } catch (e) {}
-
-    this.vpnPopoverEl.classList.remove('hidden');
-
-    // Live telemetry refresh interval while popover is open
-    if (this.vpnLiveInterval) clearInterval(this.vpnLiveInterval);
-    this.vpnLiveInterval = setInterval(async () => {
-      try {
-        if (!this.vpnPopoverEl || this.vpnPopoverEl.classList.contains('hidden')) {
-          if (this.vpnLiveInterval) {
-            clearInterval(this.vpnLiveInterval);
-            this.vpnLiveInterval = null;
-          }
-          return;
-        }
-        const st = await IpcClient.getVpnStatus();
-        if (!st) return;
-        const trafficVal = document.getElementById('vpn-traffic-val');
-        const latencyVal = document.getElementById('vpn-latency-val');
-        const ipVal = document.getElementById('vpn-ip-val');
-        const sessionTimeVal = document.getElementById('vpn-session-time-val');
-        const downUpVal = document.getElementById('vpn-down-up-val');
-        const pauseCountdown = document.getElementById('vpn-pause-countdown');
-
-        if (trafficVal && st.stats?.bytesFormatted) {
-          trafficVal.textContent = st.stats.bytesFormatted;
-        }
-        if (latencyVal && st.connected) {
-          latencyVal.textContent = `${st.latency} ms`;
-        }
-        if (ipVal && st.connected) {
-          ipVal.textContent = st.virtualIp;
-        }
-        if (sessionTimeVal && st.sessionDuration) {
-          sessionTimeVal.textContent = st.sessionDuration;
-        }
-        if (downUpVal && st.stats) {
-          downUpVal.textContent = `${st.stats.downloadFormatted || '0 KB'} / ${st.stats.uploadFormatted || '0 KB'}`;
-        }
-        if (pauseCountdown && st.paused) {
-          pauseCountdown.textContent = st.pauseRemainingFormatted || '00:00';
-        }
-      } catch (e) {}
-    }, 1500);
-
-    // Close on click outside or Escape key
-    const escListener = (e) => {
-      if (e.key === 'Escape') {
-        this.closeVpnPopover();
-      }
-    };
-    const closeListener = (e) => {
-      if (!this.vpnPopoverEl.contains(e.target) && !this.vpnBtnEl.contains(e.target)) {
-        this.closeVpnPopover();
-      }
-    };
-    this._vpnEscListener = escListener;
-    this._vpnCloseListener = closeListener;
-    setTimeout(() => {
-      document.addEventListener('click', closeListener);
-      document.addEventListener('keydown', escListener);
-    }, 0);
   },
 
   closeShieldsPopover() {
@@ -888,18 +259,6 @@ const Omnibox = {
         const tabStats = tab ? await IpcClient.api.shields.getTabStats(tab.id) : null;
         const count = tabStats?.blockedCount || tabStats?.total || 0;
         if (blockedCountEl) blockedCountEl.textContent = count;
-        const bwEl = document.getElementById('shields-bandwidth-saved');
-        if (bwEl) {
-          bwEl.textContent = count < 8 ? `${Math.round(count * 128)} KB` : `${(count * 128 / 1024).toFixed(1)} MB`;
-        }
-        const timeEl = document.getElementById('shields-time-saved');
-        if (timeEl) {
-          timeEl.textContent = `${(count * 0.055).toFixed(1)} s`;
-        }
-        const co2El = document.getElementById('shields-co2-saved');
-        if (co2El) {
-          co2El.textContent = `${(count * 0.025).toFixed(2)} g`;
-        }
         if (masterToggle) masterToggle.checked = status?.enabled !== false;
         
         const isWhitelisted = status?.whitelist?.includes(hostname);
@@ -1015,23 +374,9 @@ const Omnibox = {
       this.securityBadgeEl.title = 'Connection is not secure (HTTP)';
     } else if (status.type === 'internal') {
       this.securityBadgeEl.classList.add('internal');
-      const activeEngine = (State.settings && State.settings.searchEngine ? State.settings.searchEngine : 'google').toLowerCase();
-      if (activeEngine === 'yahoo') {
-        this.securityBadgeEl.innerHTML = '<span style="background:#6001d2;color:#fff;font-weight:900;font-size:11px;border-radius:4px;padding:2px 4px;font-family:sans-serif;line-height:1;">y!</span>';
-        this.securityBadgeEl.title = 'Search with Yahoo';
-      } else if (activeEngine === 'duckduckgo') {
-        this.securityBadgeEl.innerHTML = '<span style="font-size:14px;line-height:1;">🦆</span>';
-        this.securityBadgeEl.title = 'Search with DuckDuckGo';
-      } else if (activeEngine === 'bing') {
-        this.securityBadgeEl.innerHTML = '<span style="background:#008373;color:#fff;font-weight:700;font-size:11px;border-radius:4px;padding:2px 5px;font-family:sans-serif;line-height:1;">b</span>';
-        this.securityBadgeEl.title = 'Search with Bing';
-      } else if (activeEngine === 'ecosia') {
-        this.securityBadgeEl.innerHTML = '<span style="font-size:14px;line-height:1;">🌿</span>';
-        this.securityBadgeEl.title = 'Search with Ecosia';
-      } else {
-        this.securityBadgeEl.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.14-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/></svg>`;
-        this.securityBadgeEl.title = 'Search with Google';
-      }
+      const engine = SearchEngines.current(State.settings);
+      this.securityBadgeEl.innerHTML = SearchEngines.badge(engine);
+      this.securityBadgeEl.title = `Search with ${engine.name}`;
     } else {
       this.securityBadgeEl.innerHTML = Utils.icons.globe;
       this.securityBadgeEl.title = 'Web Page';
@@ -1048,35 +393,12 @@ const Omnibox = {
     } else {
       this.bookmarkBtnEl.innerHTML = Utils.icons.star;
       this.bookmarkBtnEl.classList.remove('active');
-      this.bookmarkBtnEl.title = 'Bookmark this tab (Ctrl+D)';
+      this.bookmarkBtnEl.title = `Bookmark this tab (${Utils.shortcut('D')})`;
     }
   },
 
   isDirectUrl(input) {
-    if (!input || typeof input !== 'string') return false;
-    const trimmed = input.trim();
-    if (!trimmed || trimmed.includes(' ')) return false;
-
-    // Has scheme: http://, https://, file://, ftp://, aether://, amiyo://
-    if (/^[a-zA-Z]+:\/\//i.test(trimmed)) return true;
-
-    // Localhost or IPv4 loopback / LAN
-    if (/^localhost(:\d+)?(\/.*)?$/i.test(trimmed) || /^127\.0\.0\.1(:\d+)?(\/.*)?$/.test(trimmed) || /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?(\/.*)?$/.test(trimmed)) return true;
-
-    // Starts with www.
-    if (/^www\./i.test(trimmed)) return true;
-
-    // Domain structure with valid dot: e.g. scholarship.up.gov.in, domain.com, sub.domain.co.uk/path
-    const hostPart = trimmed.split('/')[0].split('?')[0].split(':')[0];
-    if (hostPart.includes('.') && !hostPart.startsWith('.') && !hostPart.endsWith('.')) {
-      const parts = hostPart.split('.');
-      const tld = parts[parts.length - 1];
-      if (tld.length >= 2 && /^[a-zA-Z0-9]+$/.test(tld)) {
-        return true;
-      }
-    }
-
-    return false;
+    return SearchEngines.isDirectUrl(input);
   },
 
   async fetchSuggestions(query) {
@@ -1208,6 +530,22 @@ const Omnibox = {
 
     this.selectedIndex = isAiQuery ? 0 : -1;
     this.renderSuggestions();
+    this.completeInline(query);
+  },
+
+  // Typing "git" fills in "github.com" with the added part selected, so typing on replaces it
+  completeInline(typed) {
+    const el = this.inputEl;
+    if (!this._canComplete || !el || el.value !== typed || typed.length < 2 || /[\s/@!]/.test(typed)) return;
+    for (const item of this.currentSuggestions) {
+      if (item.type !== 'history' && item.type !== 'bookmark') continue;
+      const host = Utils.extractHostname(item.url).replace(/^www\./, '');
+      if (host && host.length > typed.length && host.startsWith(typed.toLowerCase())) {
+        el.value = typed + host.slice(typed.length);
+        el.setSelectionRange(typed.length, el.value.length);
+        return;
+      }
+    }
   },
 
   renderSuggestions() {
@@ -1229,31 +567,19 @@ const Omnibox = {
       if (item.type === 'ai') iconHtml = Utils.icons.sparkle;
       else if (item.type === 'bookmark') iconHtml = Utils.icons.bookmark;
       else if (item.type === 'history') iconHtml = Utils.icons.history;
-      else if (item.type === 'tab') iconHtml = `<span style="font-size:14px;line-height:1;">📑</span>`;
-      else if (item.type === 'keyword') iconHtml = `<span style="font-size:14px;line-height:1;">⚡</span>`;
+      else if (item.type === 'tab') iconHtml = Utils.icons.apps;
+      else if (item.type === 'keyword') iconHtml = Utils.icons.search;
       else if (item.type === 'internal' || item.type === 'navigate' || item.isDirect) iconHtml = Utils.icons.globe;
       else if (item.type === 'search') {
-        const engineIcons = {
-          duckduckgo: '🦆',
-          bing: '🔷',
-          ecosia: '🌿',
-          yahoo: '🟣',
-          google: '🌐',
-          youtube: '▶️',
-          wikipedia: '📚'
-        };
-        const activeEngine = (item.engine || (State.settings && State.settings.searchEngine) || 'google').toLowerCase();
-        const iconEmoji = engineIcons[activeEngine];
-        if (iconEmoji) {
-          iconHtml = `<span style="font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;">${iconEmoji}</span>`;
-        }
+        const engine = SearchEngines.get(item.engine);
+        if (engine && idx === 0) iconHtml = SearchEngines.badge(engine);
       }
 
       el.innerHTML = `
         <div class="suggestion-icon">${iconHtml}</div>
         <div class="suggestion-content">
           <span class="suggestion-title">${Utils.escapeHtml(item.title)}</span>
-          <span class="suggestion-url">${Utils.escapeHtml(item.url)}</span>
+          ${item.type === 'search' ? '' : `<span class="suggestion-url">${Utils.escapeHtml(item.url)}</span>`}
         </div>
         <span class="suggestion-type">${Utils.escapeHtml(item.isDirect ? 'open' : item.type)}</span>
       `;
@@ -1282,42 +608,20 @@ const Omnibox = {
 
     // Update input preview
     if (this.selectedIndex >= 0 && this.currentSuggestions[this.selectedIndex]) {
-      this.inputEl.value = this.currentSuggestions[this.selectedIndex].url;
+      const item = this.currentSuggestions[this.selectedIndex];
+      this.inputEl.value = item.query || item.url;
     }
   },
 
   handleEnter() {
-    const rawVal = (this.inputEl?.value || '').trim();
-    console.log('[OMNIBOX] handleEnter called! selectedIndex:', this.selectedIndex, 'input value:', rawVal);
-
-    // If the user typed a direct URL or domain, open directly unless user explicitly selected a bookmark/tab/internal suggestion
-    if (this.isDirectUrl(rawVal)) {
-      if (this.selectedIndex >= 0 && this.currentSuggestions[this.selectedIndex]) {
-        const selected = this.currentSuggestions[this.selectedIndex];
-        if (selected.type === 'bookmark' || selected.type === 'internal' || selected.type === 'tab') {
-          this.navigateToUrl(selected.url, selected);
-          return;
-        }
-      }
-      this.navigateToUrl(rawVal);
-      return;
-    }
-
-    if (this.selectedIndex >= 0 && this.currentSuggestions[this.selectedIndex]) {
-      const selected = this.currentSuggestions[this.selectedIndex];
-      console.log('[OMNIBOX] navigating to selected suggestion:', selected.url);
-      this.navigateToUrl(selected.url, selected);
-    } else {
-      console.log('[OMNIBOX] navigating to raw input:', rawVal);
-      if (rawVal) {
-        this.navigateToUrl(rawVal);
-      }
-    }
+    const text = (this.inputEl?.value || '').trim();
+    const selected = this.currentSuggestions[this.selectedIndex];
+    if (selected) this.navigateToUrl(selected.url, selected);
+    else if (text) this.navigateToUrl(text);
   },
 
   navigateToUrl(url, item) {
     this._suggestionSeq = (this._suggestionSeq || 0) + 1;
-    console.log('[OMNIBOX] navigateToUrl called with url:', url, 'activeTabId:', State.activeTabId);
     this.closeSuggestions();
     this.inputEl.blur();
 
@@ -1328,17 +632,6 @@ const Omnibox = {
 
     let trimmed = (url || '').trim();
     if (!trimmed) return;
-
-    // Unwrap search engine wrapper URLs if any
-    if (trimmed.includes('search?q=') || trimmed.includes('duckduckgo.com/?q=') || trimmed.includes('search?p=')) {
-      try {
-        const u = new URL(trimmed);
-        const qParam = u.searchParams.get('q') || u.searchParams.get('p') || u.searchParams.get('text');
-        if (qParam && this.isDirectUrl(qParam)) {
-          trimmed = qParam;
-        }
-      } catch (e) {}
-    }
 
     if (trimmed.startsWith('@ai') || trimmed.startsWith('@gemini')) {
       const prompt = trimmed.replace(/^@(ai|gemini)\s*/i, '').trim();
@@ -1364,19 +657,11 @@ const Omnibox = {
 
   updateSearchEngine(engine) {
     if (!this.inputEl) return;
-    const engineMap = {
-      google: 'Google',
-      duckduckgo: 'DuckDuckGo',
-      bing: 'Bing',
-      yahoo: 'Yahoo',
-      ecosia: 'Ecosia',
-      yandex: 'Yandex'
-    };
-    const current = (engine || (State.settings && State.settings.searchEngine) || 'google').toLowerCase();
-    const label = engineMap[current] || 'the web';
+    const current = (engine || State.settings?.searchEngine || 'google').toLowerCase();
     if (State.settings) {
       State.settings.searchEngine = current;
     }
+    const label = SearchEngines.current({ ...State.settings, searchEngine: current }).name;
     const tab = State.getActiveTab();
     if (!tab || tab.url === 'amiyo://newtab' || tab.url === 'aether://newtab') {
       this.inputEl.placeholder = `Search with ${label} or enter address`;
@@ -1423,9 +708,9 @@ const Omnibox = {
         freeze.classList.add('hidden');
         freeze.style.backgroundImage = '';
       }
-    }
-    if (IpcClient.setViewVisible) {
-      IpcClient.setViewVisible(true);
+      if (IpcClient.setViewVisible) {
+        IpcClient.setViewVisible(true);
+      }
     }
   },
 
@@ -1454,72 +739,30 @@ const Omnibox = {
     if (!tab) return;
     const status = await IpcClient.getSecurityStatus(tab.url);
     const domain = Utils.extractHostname(tab.url) || tab.url;
+    const texts = {
+      secure: ['Connection is encrypted', 'Others on your network cannot read what you send to this site. That does not mean the site itself is honest, so check the address.'],
+      internal: ['AETHER page', 'This page is part of the browser. It does not come from the internet.'],
+      file: ['File on this computer', 'This page was opened from your own disk.']
+    };
+    const [title, detail] = tab.isError && status.type === 'secure'
+      ? ['This page did not load', 'No secure connection was made.']
+      : texts[status.type] || ['Connection is not encrypted', 'Others on your network can read or change what you see and send. Do not enter passwords or card numbers here.'];
 
-    let info = '';
-    if (status.type === 'secure') {
-      info = `
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-          <div style="font-size:28px;">🔒</div>
-          <div>
-            <h4 style="color:var(--success);font-weight:700;font-size:15px;margin:0;">Connection is Secure</h4>
-            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Your information (passwords, credit cards) is private.</div>
-          </div>
-        </div>
-
-        <div style="background:var(--bg-tertiary);border-radius:8px;padding:12px;border:1px solid var(--border-subtle);margin-bottom:12px;font-size:12px;display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;justify-content:space-between;">
-            <span style="color:var(--text-muted);">Certificate:</span>
-            <span style="color:var(--text-primary);font-weight:600;">Valid (Issued for ${Utils.escapeHtml(domain)})</span>
-          </div>
-          <div style="display:flex;justify-content:space-between;">
-            <span style="color:var(--text-muted);">Protocol &amp; Cipher:</span>
-            <span style="color:var(--text-primary);font-mono;font-weight:600;">TLS 1.3 (AES_256_GCM)</span>
-          </div>
-          <div style="display:flex;justify-content:space-between;">
-            <span style="color:var(--text-muted);">AETHER Shield:</span>
-            <span style="color:var(--accent);font-weight:600;">Zero-Telemetry Active</span>
-          </div>
-        </div>
-
-        <div style="border-top:1px solid var(--border-subtle);padding-top:10px;margin-top:8px;">
-          <div style="font-weight:600;font-size:12px;color:var(--text-primary);margin-bottom:8px;">Permissions for this site:</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;color:var(--text-secondary);">
-            <div>📷 Camera: <strong style="color:var(--text-primary);">Ask (default)</strong></div>
-            <div>🎤 Microphone: <strong style="color:var(--text-primary);">Ask (default)</strong></div>
-            <div>📍 Location: <strong style="color:var(--text-primary);">Ask (default)</strong></div>
-            <div>🔔 Notifications: <strong style="color:var(--text-primary);">Ask (default)</strong></div>
-          </div>
-        </div>
-      `;
-    } else if (status.type === 'internal') {
-      info = `
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-          <div style="font-size:28px;">⚡</div>
-          <div>
-            <h4 style="color:var(--accent);font-weight:700;font-size:15px;margin:0;">AETHER Internal System</h4>
-            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Built-in secure application process running directly inside AETHER.</div>
-          </div>
-        </div>
-        <div style="background:var(--bg-tertiary);border-radius:8px;padding:12px;border:1px solid var(--border-subtle);font-size:12px;">
-          <div style="color:var(--text-muted);">Origin: <strong style="color:var(--text-primary);">aether://</strong> (Isolated Chromium sandbox)</div>
-        </div>
-      `;
-    } else {
-      info = `
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-          <div style="font-size:28px;">⚠️</div>
-          <div>
-            <h4 style="color:var(--danger);font-weight:700;font-size:15px;margin:0;">Not Secure</h4>
-            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">You should not enter any sensitive information on this site.</div>
-          </div>
-        </div>
-        <div style="background:rgba(239, 68, 68, 0.1);border-radius:8px;padding:12px;border:1px solid rgba(239, 68, 68, 0.2);font-size:12px;color:var(--danger);">
-          This site does not use HTTPS encryption. Attackers on the same network may be able to see or tamper with the pages you view.
-        </div>
-      `;
+    let permissions = '';
+    if (/^https?:/.test(tab.url)) {
+      const saved = (await IpcClient.getPermissions())[new URL(tab.url).origin] || {};
+      const rows = Object.entries({ camera: 'Camera', microphone: 'Microphone', geolocation: 'Location', notifications: 'Notifications' });
+      permissions = `<h4 class="site-info-heading">Permissions</h4>` + rows.map(([key, name]) => `
+        <label class="site-info-row"><span>${name}</span>
+          <select class="settings-select" data-permission="${key}">
+            <option value="ask">Ask</option>
+            <option value="allow" ${saved[key] === true ? 'selected' : ''}>Allow</option>
+            <option value="block" ${saved[key] === false ? 'selected' : ''}>Block</option>
+          </select></label>`).join('');
     }
+    const info = `<h4 class="site-info-title ${status.type}">${title}</h4><p class="site-info-text">${detail}</p>${permissions}`;
 
-    App.showModal(`Site Information - ${domain}`, `
+    App.showModal(domain, `
       <div style="max-height:450px;overflow-y:auto;">
         <div>${info}</div>
         <div style="font-size:11px;color:var(--text-muted);border-top:1px solid var(--border-subtle);padding-top:10px;margin-top:12px;">
@@ -1527,12 +770,24 @@ const Omnibox = {
         </div>
       </div>
     `, [
-      { label: 'Clear Site Data', class: 'btn-secondary', click: () => {
+      ...(permissions ? [{ label: 'Clear Site Data', class: 'btn-secondary', click: async () => {
+        await IpcClient.clearData({ cookies: true, storage: true, origin: new URL(tab.url).origin });
         App.closeModal();
-        App.showClearBrowsingDataDialog();
-      }},
+        IpcClient.reload(tab.id);
+      } }] : []),
       { label: 'Close', class: 'btn-primary', click: () => App.closeModal() }
     ]);
+
+    document.querySelectorAll('#modal-dialog-content [data-permission]').forEach(select => {
+      select.addEventListener('change', async () => {
+        const origin = new URL(tab.url).origin;
+        const others = [...document.querySelectorAll('#modal-dialog-content [data-permission]')];
+        await IpcClient.resetPermissions(origin); // "Ask" means nothing is stored
+        for (const el of others) {
+          if (el.value !== 'ask') await IpcClient.setPermission(origin, el.dataset.permission, el.value === 'allow');
+        }
+      });
+    });
   }
 };
 

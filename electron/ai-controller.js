@@ -13,7 +13,7 @@ When analyzing web pages, highlight the core ideas, actionable facts, and critic
     const settings = storageManager.getSettings();
     return {
       provider: (settings.aiProvider || 'builtin').toLowerCase(),
-      apiKey: settings.aiApiKey || '',
+      apiKey: settings.aiProvider && settings.aiProvider !== 'builtin' ? storageManager.getApiKey() : '',
       model: settings.aiModel || 'gemini-1.5-flash',
       ollamaUrl: settings.aiOllamaUrl || 'http://127.0.0.1:11434'
     };
@@ -98,12 +98,13 @@ When analyzing web pages, highlight the core ideas, actionable facts, and critic
       });
 
       const chosenModel = model || 'gemini-1.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${chosenModel}:generateContent?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chosenModel)}:generateContent`;
 
       const req = https.request(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey, // a header, because addresses end up in logs
           'Content-Length': Buffer.byteLength(requestBody)
         },
         timeout: 25000

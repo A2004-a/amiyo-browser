@@ -91,6 +91,11 @@ Get the latest release for your operating system:
 
 ---
 
+### New in 2.0
+- **AI Connections (MCP)**: Claude Code, Codex and OpenCode can open, read and test pages in the browser. Off by default. Set it up in Settings > AI Connections.
+- **Full filter lists** (EasyList, EasyPrivacy, uBlock Origin), downloaded and updated by the browser. The lists keep their own licences.
+- **Dangerous site warnings**, **saved logins** and **unpacked Chrome extensions**.
+
 ## 🏛️ Architecture
 
 AETHER Browser enforces a strict multi-process security boundary:

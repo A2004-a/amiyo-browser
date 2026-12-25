@@ -1,198 +1,117 @@
-process.noDeprecation = true;
-delete process.env.NODE_OPTIONS;
-delete process.env.VSCODE_INSPECTOR_OPTIONS;
-delete process.env.ELECTRON_RUN_AS_NODE;
-
-// CLI evaluation & version checks (e.g. VS Code debugger inspection)
-if (process.argv.includes('-v') || process.argv.includes('--version')) {
-  console.log(`v${process.versions.node}`);
-  process.exit(0);
-}
-const pIdx = process.argv.findIndex(arg => arg === '-p' || arg === '--print');
-if (pIdx !== -1 && process.argv[pIdx + 1]) {
-  try {
-    const res = eval(process.argv[pIdx + 1]);
-    if (res !== undefined) console.log(res);
-  } catch (err) {
-    console.error(err);
-    process.exit(1);
-  }
-  process.exit(0);
-}
-const eIdx = process.argv.findIndex(arg => arg === '-e' || arg === '--eval');
-if (eIdx !== -1 && process.argv[eIdx + 1]) {
-  try {
-    eval(process.argv[eIdx + 1]);
-  } catch (err) {
-    console.error(err);
-    process.exit(1);
-  }
-  process.exit(0);
-}
-
 const electron = require('electron');
 
-// Auto-spawn under Electron when executed directly with `node main.js` (e.g. VS Code Run/Debug)
+// "node main.js" (for example the Run button in VS Code): start Electron instead
 if (typeof electron === 'string') {
-  const { spawn } = require('child_process');
   const env = { ...process.env };
-  delete env.ELECTRON_RUN_AS_NODE;
-  delete env.NODE_OPTIONS;
-  delete env.VSCODE_INSPECTOR_OPTIONS;
-  env.ELECTRON_ENABLE_LOGGING = '0';
-
-  const explicitDisableGpu = process.argv.includes('--disable-gpu') || process.env.AETHER_DISABLE_GPU === '1';
-  const flags = [
-    '--no-sandbox',
-    '--log-level=3',
-    '--force-color-profile=srgb',
-    ...(explicitDisableGpu ? ['--disable-gpu'] : [
-      '--ignore-gpu-blocklist',
-      '--enable-gpu-rasterization',
-      '--enable-zero-copy',
-      '--enable-accelerated-video-decode'
-    ]),
-    '--no-deprecation',
-    '.',
-    ...process.argv.slice(2).filter(arg => arg !== '--disable-gpu')
-  ];
-
-  const child = spawn(electron, flags, {
-    stdio: 'inherit',
-    env,
-    windowsHide: false
-  });
-
-  child.on('exit', (code) => {
-    process.exit(code || 0);
-  });
+  for (const name of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'VSCODE_INSPECTOR_OPTIONS']) delete env[name];
+  require('child_process')
+    .spawn(electron, ['.', ...process.argv.slice(2)], { stdio: 'inherit', env, cwd: __dirname })
+    .on('exit', code => process.exit(code || 0));
 } else {
-
-const { app, BrowserWindow, session, nativeTheme } = electron;
-process.noDeprecation = true;
-
-// Suppress internal Chromium DirectX/DirectComposition overlay notices and activate acceleration
-if (app && app.commandLine) {
-  app.commandLine.appendSwitch('log-level', '3');
-  app.commandLine.appendSwitch('disable-logging');
-
-  // Hardware Acceleration, 4K Video Playback & True-Color Fidelity Switches
-  const isGpuDisabled = process.argv.includes('--disable-gpu') || process.env.AETHER_DISABLE_GPU === '1';
-  if (!isGpuDisabled) {
-    app.commandLine.appendSwitch('ignore-gpu-blocklist');
-    app.commandLine.appendSwitch('enable-gpu-rasterization');
-    app.commandLine.appendSwitch('enable-zero-copy');
-    app.commandLine.appendSwitch('enable-accelerated-2d-canvas');
-    app.commandLine.appendSwitch('enable-accelerated-video-decode');
-    app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
-    app.commandLine.appendSwitch('enable-hardware-overlays', 'single-fullscreen,single-on-top,underlay');
-    app.commandLine.appendSwitch('force-color-profile', 'srgb');
-  } else {
-    app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
-    app.commandLine.appendSwitch('disable-gpu-program-cache');
-  }
-  app.commandLine.appendSwitch('enable-fast-unload');
-  app.commandLine.appendSwitch('enable-tcp-fastopen');
-  app.commandLine.appendSwitch('enable-quic');
-  app.commandLine.appendSwitch('enable-async-dns');
-  app.commandLine.appendSwitch('enable-dns-result-order');
-  app.commandLine.appendSwitch('v8-cache-options', 'code');
-  app.commandLine.appendSwitch('enable-aggressive-domstorage-flushing');
-  app.commandLine.appendSwitch('prerender-from-omnibox', 'enabled');
-  app.commandLine.appendSwitch('disk-cache-size', '1048576000'); // 1GB high-speed disk cache
-  app.commandLine.appendSwitch('enable-features', isGpuDisabled
-    ? 'OverlayScrollbar,SmoothScrolling,ParallelDownloading,AsyncDns,BackForwardCache,TcpFastOpen,EarlyHintsPreloadForNavigation'
-    : 'VaapiVideoDecoder,OverlayScrollbar,CanvasOopRasterization,SmoothScrolling,ParallelDownloading,AsyncDns,BackForwardCache,ZeroCopy,TcpFastOpen,EarlyHintsPreloadForNavigation,VideoBlitColorAccuracy,PlatformHEVCDecoderSupport,UseSkiaRenderer');
-  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,InterestCohort,Translate');
-  app.commandLine.appendSwitch('js-flags', '--max-old-space-size=2048');
+  start(electron);
 }
 
-const path = require('path');
-if (app && typeof app.setName === 'function') {
-  app.setName('AETHER Browser');
-  try {
-    if (process.platform === 'win32' && process.env.APPDATA) {
-      app.setPath('userData', path.join(process.env.APPDATA, 'AETHER Browser'));
-    }
-  } catch (e) {}
-}
+function start({ app, BrowserWindow, nativeTheme }) {
+  const fs = require('fs');
+  const path = require('path');
+  const { pathToFileURL } = require('url');
 
-// Single instance lock configuration (gracefully handles IDE terminals & permission sandboxes)
-try {
-  const gotSingleInstanceLock = app.requestSingleInstanceLock();
-  if (gotSingleInstanceLock) {
-    app.on('second-instance', () => {
-      const windows = BrowserWindow.getAllWindows();
-      if (windows.length > 0) {
-        const primary = windows[0];
-        if (primary.isMinimized()) primary.restore();
-        primary.focus();
-      }
-    });
-  } else {
-    console.log('[AETHER] Note: ProcessSingleton lock unassigned or held. Proceeding with window launch.');
+  // macOS ties a Keychain entry, which is named after the app, to one build. Run from source
+  // this is another program than the installed app, so it needs an entry of its own.
+  app.setName(app.isPackaged ? 'AETHER Browser' : 'AETHER Browser Dev');
+  if (!app.isPackaged && process.platform === 'darwin' && !app.commandLine.hasSwitch('user-data-dir') && app.getPath('userData') === path.join(app.getPath('appData'), 'Electron')) {
+    app.setPath('userData', path.join(app.getPath('appData'), 'AETHER Browser')); // same profile folder as before
   }
-} catch (e) {
-  console.log('[AETHER] ProcessSingleton notice:', e.message);
-}
-const windowManager = require('./electron/window-manager');
-const menuManager = require('./electron/menu-manager');
-const { registerIpcHandlers } = require('./electron/ipc-handlers');
-
-app.whenReady().then(() => {
-  try {
-    session.defaultSession.setProxy({ mode: 'direct' }).catch(() => {});
-  } catch (e) {}
-  
-  // Synchronize OS native theme (Windows context menus, native select popups, titlebars)
-  try {
-    const storageManager = require('./electron/storage-manager');
-    const currentTheme = storageManager.getSettings()?.theme || 'dark';
-    if (nativeTheme) {
-      nativeTheme.themeSource = currentTheme === 'light' ? 'light' : (currentTheme === 'system' ? 'system' : 'dark');
-    }
-  } catch (e) {
-    if (nativeTheme) nativeTheme.themeSource = 'dark';
+  if (process.platform === 'win32' && process.env.APPDATA) {
+    app.setPath('userData', path.join(process.env.APPDATA, 'AETHER Browser'));
   }
 
-  registerIpcHandlers();
-  menuManager.setupAppMenu(windowManager);
+  const storageManager = require('./electron/storage-manager');
+  const settings = storageManager.getSettings();
+  const testMode = process.argv.includes('--test-mode');
 
-  // Create initial browser window
-  const mainWin = windowManager.createWindow(false);
+  // Chromium's own defaults are tuned per device, so only switch what we have a reason to
+  if (settings.hardwareAcceleration === false || process.env.AETHER_DISABLE_GPU === '1') app.disableHardwareAcceleration();
+  app.commandLine.appendSwitch('disable-features', 'InterestCohort');
 
-  // If in automated test mode, verify and exit cleanly
-  if (process.argv.includes('--test-mode')) {
-    const handleLoaded = () => {
-      console.log('✔ [TEST MODE] Browser window and shell loaded successfully!');
-      setTimeout(() => {
-        console.log('✔ [TEST MODE] Closing browser cleanly...');
-        app.quit();
-      }, 500);
-    };
+  const urlsFrom = argv => argv.slice(1)
+    .filter(a => !a.startsWith('-') && a !== '.')
+    .map(a => (/^https?:\/\//i.test(a) ? a : (/\.(html?|pdf|svg|txt)$/i.test(a) && fs.existsSync(a) ? pathToFileURL(path.resolve(a)).href : null)))
+    .filter(Boolean);
 
-    if (mainWin.webContents.isLoading()) {
-      mainWin.webContents.once('did-finish-load', handleLoaded);
-    } else {
-      handleLoaded();
-    }
+  // One browser per profile: two at once would overwrite each other's data
+  if (!testMode && !app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
   }
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      windowManager.createWindow(false);
+  const windowManager = require('./electron/window-manager');
+  const menuManager = require('./electron/menu-manager');
+  const shieldsController = require('./electron/shields-controller');
+  const proxyController = require('./electron/proxy-controller');
+  const { registerIpcHandlers } = require('./electron/ipc-handlers');
+  const filterLists = require('./electron/filter-lists');
+  const extensionController = require('./electron/extension-controller');
+  const mcpServer = require('./electron/mcp-server');
+  const updates = require('./electron/update-check');
+
+  const waiting = urlsFrom(process.argv); // links that arrive before the first window
+  const open = url => (app.isReady() && windowManager.windows.size ? windowManager.openUrl(url) : waiting.push(url));
+  app.on('open-url', (event, url) => { event.preventDefault(); open(url); });
+  app.on('open-file', (event, file) => { event.preventDefault(); open(pathToFileURL(file).href); });
+  app.on('second-instance', (event, argv) => {
+    const urls = urlsFrom(argv);
+    if (urls.length) urls.forEach(open);
+    else if (!windowManager.windows.size) windowManager.createWindow(false);
+    else {
+      const { window } = [...windowManager.windows.values()].pop();
+      if (window.isMinimized()) window.restore();
+      window.focus();
     }
   });
-});
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
+  app.whenReady().then(() => {
+    nativeTheme.themeSource = ['light', 'system'].includes(settings.theme) ? settings.theme : 'dark';
+    storageManager.migrateSecrets();
+    shieldsController.init(settings);
+    registerIpcHandlers();
+    menuManager.setupAppMenu(windowManager);
+    proxyController.start().catch(e => console.error('Proxy setup failed:', e.message));
 
-// Protect against unhandled rejections
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
-});
+    const win = windowManager.createWindow(false, { urls: waiting.splice(0) });
+
+    mcpServer.onChange = status => windowManager.broadcast('mcp-changed', status);
+    if (!testMode) {
+      const report = name => e => console.error(`${name}:`, e.message);
+      filterLists.start().catch(report('Filter lists'));
+      extensionController.start().catch(report('Extensions'));
+      mcpServer.apply().catch(report('AI Connections'));
+      if (app.isPackaged && settings.updateNotice !== false) {
+        setTimeout(() => updates.check().then(r => { if (r.newer) windowManager.broadcast('update-available', { latest: r.latest, url: r.url }); }), 20000).unref();
+      }
+    }
+
+    if (testMode) {
+      const finish = () => {
+        console.log('✔ [TEST MODE] Browser window and shell loaded successfully!');
+        setTimeout(() => app.quit(), 500);
+      };
+      if (win.webContents.isLoading()) win.webContents.once('did-finish-load', finish);
+      else finish();
+    }
+
+    app.on('activate', () => {
+      if (!windowManager.windows.size) windowManager.createWindow(false);
+    });
+  });
+
+  app.on('before-quit', () => windowManager.prepareToQuit());
+  app.on('will-quit', () => storageManager.flush());
+  // On a Mac the app stays open without windows
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+    else windowManager.isQuitting = false;
+  });
+
+  process.on('unhandledRejection', reason => console.error('Unhandled rejection:', reason));
 }

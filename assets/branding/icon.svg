@@ -104,7 +104,7 @@
     <path d="M 256 168 L 256 220 L 282 300 L 344 340 Z" fill="url(#innerCutRight)" />
 
     <!-- 7. Apex Diamond Highlight Flare -->
-    <circle cx="256" cy="68" r="5" fill="#FFFFFF" filter="url(#intenseCyanGlow)" />
+    <circle cx="256" cy="68" r="5" fill="#FFFFFF" />
 
     <!-- 8. Front Sweeping Metallic Blade of Orbit (Over Left Leg &amp; Right Leg) -->
     <path d="M 118 316 

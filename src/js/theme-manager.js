@@ -15,9 +15,11 @@ const ThemeManager = {
 
   applyTheme(theme) {
     this.currentTheme = theme;
-    let effectiveTheme = theme;
+    // Private windows are always dark, so they cannot be mistaken for normal ones
+    const isPrivate = new URLSearchParams(window.location.search).get('private') === '1';
+    let effectiveTheme = isPrivate ? 'dark' : theme;
 
-    if (theme === 'system') {
+    if (effectiveTheme === 'system') {
       effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
 

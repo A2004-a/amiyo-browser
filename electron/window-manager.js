@@ -1,26 +1,42 @@
-const { BrowserWindow, app } = require('electron');
+const { BrowserWindow, app, screen } = require('electron');
 const path = require('path');
 const sessionManager = require('./session-manager');
 const downloadController = require('./download-controller');
 const storageManager = require('./storage-manager');
 const TabController = require('./tab-controller');
+const { matchShortcut } = require('./shortcuts');
 
 class WindowManager {
   constructor() {
     this.windows = new Map(); // windowId -> { window, tabController, isPrivate }
     this.nextWindowId = 1;
+    this.isQuitting = false;
     downloadController.setWindowManager(this);
   }
 
-  createWindow(isPrivate = false) {
+  // Same place and size as last time, if that spot is still on a screen
+  startBounds() {
+    const saved = storageManager.getSettings().windowBounds;
+    const last = [...this.windows.values()].pop();
+    if (last && !last.window.isDestroyed()) {
+      const b = last.window.getNormalBounds();
+      return { ...b, x: b.x + 24, y: b.y + 24 };
+    }
+    if (saved && saved.width >= 600 && saved.height >= 400) {
+      const visible = screen.getAllDisplays().some(({ workArea: a }) => saved.x < a.x + a.width - 100 && saved.x + saved.width > a.x + 100 && saved.y >= a.y - 10 && saved.y < a.y + a.height - 100);
+      if (visible) return saved;
+    }
+    return { width: 1280, height: 840 };
+  }
+
+  createWindow(isPrivate = false, { urls = [] } = {}) {
     const winId = this.nextWindowId++;
     const sessionInstance = isPrivate
       ? sessionManager.createPrivateSession(winId)
       : sessionManager.initDefaultSession();
 
     const win = new BrowserWindow({
-      width: 1280,
-      height: 840,
+      ...this.startBounds(),
       minWidth: 600,
       minHeight: 400,
       frame: false, // Custom sleek modern window chrome
@@ -34,6 +50,7 @@ class WindowManager {
         contextIsolation: true,
         sandbox: true,
         preload: path.join(__dirname, '..', 'preload.js'),
+        spellcheck: false,
         session: sessionInstance
       },
       show: false
@@ -41,27 +58,24 @@ class WindowManager {
 
     const tabController = new TabController(this, win, sessionInstance, isPrivate);
     
-    // Initialize tabs: check if session restore is enabled in settings
-    const settings = storageManager.getSettings();
-    if (!isPrivate && settings.restoreTabsOnStartup) {
-      const savedSession = storageManager.getSession();
-      if (savedSession && savedSession.length > 0) {
-        savedSession.forEach((t, idx) => {
-          tabController.createTab(t.url, { isPinned: t.isPinned, active: idx === 0 });
-        });
-      } else {
-        tabController.createTab('aether://newtab');
-      }
-    } else {
-      tabController.createTab('aether://newtab');
-    }
-
     this.windows.set(winId, {
       id: winId,
       window: win,
       tabController,
       isPrivate
     });
+
+    // Restored tabs are listed at once but load only when opened, so startup stays fast
+    const settings = storageManager.getSettings();
+    const saved = !isPrivate && this.windows.size === 1 && !urls.length && settings.restoreTabsOnStartup ? storageManager.getSession() || [] : [];
+    if (saved.length) {
+      saved.forEach((t, i) => tabController.createTab(t.url, { isPinned: t.isPinned, title: t.title, favicon: t.favicon, active: i === 0, lazy: i !== 0 }));
+    } else if (urls.length) {
+      urls.forEach((url, i) => tabController.createTab(url, { active: i === 0 }));
+    } else {
+      tabController.createTab('aether://newtab');
+    }
+
 
     // Window events
     if (process.env.AETHER_DEBUG === '1' || process.env.AETHER_DEBUG === 'true') {
@@ -78,78 +92,34 @@ class WindowManager {
       console.error(`[Renderer Crash] Reason: ${details.reason}, exitCode: ${details.exitCode}`);
     });
 
-    win.on('resize', () => {
-      if (tabController.requestUpdateActiveViewBounds) {
-        tabController.requestUpdateActiveViewBounds(false);
-      } else {
-        tabController.updateActiveViewBounds();
-      }
+    // The browser UI itself may never navigate away or open windows
+    win.webContents.on('will-navigate', event => event.preventDefault());
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/i.test(url)) tabController.createTab(url, { active: true });
+      return { action: 'deny' };
     });
 
-    win.on('maximize', () => {
-      if (tabController.requestUpdateActiveViewBounds) {
-        tabController.requestUpdateActiveViewBounds(true);
-      } else {
-        tabController.updateActiveViewBounds();
-      }
-      win.webContents.send('window-maximized-changed', true);
+    const relayout = () => tabController.requestUpdateActiveViewBounds(true);
+    win.on('resize', relayout);
+    win.on('restore', relayout);
+    win.on('show', relayout);
+    win.on('maximize', () => { relayout(); tabController.send('window-maximized-changed', true); });
+    win.on('unmaximize', () => { relayout(); tabController.send('window-maximized-changed', false); });
+    win.on('enter-full-screen', () => { relayout(); tabController.send('window-fullscreen-changed', true); });
+    win.on('leave-full-screen', () => { relayout(); tabController.send('window-fullscreen-changed', false); });
+    win.on('swipe', (event, direction) => {
+      if (direction === 'left') tabController.goBack();
+      if (direction === 'right') tabController.goForward();
     });
-
-    win.on('unmaximize', () => {
-      if (tabController.requestUpdateActiveViewBounds) {
-        tabController.requestUpdateActiveViewBounds(true);
-      } else {
-        tabController.updateActiveViewBounds();
-      }
-      win.webContents.send('window-maximized-changed', false);
-    });
-
-    // Handle Window Minimize / Restore (Unminimize) Lifecycle
-    // Guarantees webview bounds and compositor surfaces are never lost or left blank
-    const handleRestoreOrShow = () => {
-      if (win.isDestroyed()) return;
-      if (tabController.requestUpdateActiveViewBounds) {
-        tabController.requestUpdateActiveViewBounds(true);
-      } else {
-        tabController.updateActiveViewBounds();
-      }
-      // Follow-up frames to ensure correct layout after OS restore animations
-      setTimeout(() => {
-        if (!win.isDestroyed()) {
-          tabController.updateActiveViewBounds();
-          const activeTab = tabController.getActiveTab && tabController.getActiveTab();
-          if (activeTab && activeTab.view && activeTab.view.webContents) {
-            try { activeTab.view.webContents.invalidate(); } catch (e) {}
-          }
-        }
-      }, 50);
-      setTimeout(() => {
-        if (!win.isDestroyed()) {
-          tabController.updateActiveViewBounds();
-          const activeTab = tabController.getActiveTab && tabController.getActiveTab();
-          if (activeTab && activeTab.view && activeTab.view.webContents) {
-            try { activeTab.view.webContents.invalidate(); } catch (e) {}
-          }
-        }
-      }, 150);
-    };
-
-    win.on('restore', handleRestoreOrShow);
-    win.on('show', handleRestoreOrShow);
-    win.on('focus', () => {
-      if (!win.isDestroyed() && !win.isMinimized()) {
-        tabController.updateActiveViewBounds();
-        const activeTab = tabController.getActiveTab && tabController.getActiveTab();
-        if (activeTab && activeTab.view && activeTab.view.webContents) {
-          try { activeTab.view.webContents.invalidate(); } catch (e) {}
-        }
-      }
+    win.on('app-command', (event, command) => {
+      if (command === 'browser-backward') tabController.goBack();
+      if (command === 'browser-forward') tabController.goForward();
     });
 
     win.on('close', () => {
-      if (!isPrivate) {
-        storageManager.saveSession(tabController.tabs);
-      }
+      if (isPrivate) return;
+      storageManager.saveSettings({ windowBounds: win.getNormalBounds() });
+      if (!this.isQuitting) storageManager.saveSession(tabController.tabs);
     });
 
     win.on('closed', () => {
@@ -158,12 +128,10 @@ class WindowManager {
         sessionManager.destroyPrivateSession(winId);
       }
       this.windows.delete(winId);
-      if (this.windows.size === 0) {
-        app.quit();
-      }
     });
 
     // Load shell HTML (with query param for immediate private mode detection)
+    this.attachShortcuts(win.webContents, win);
     win.loadFile(path.join(__dirname, '..', 'src', 'index.html'), {
       query: isPrivate ? { private: '1' } : {}
     });
@@ -177,9 +145,30 @@ class WindowManager {
 
     win.once('ready-to-show', showWindow);
     // Instant fallback guarantee: never leave window hidden
-    setTimeout(showWindow, 300);
+    setTimeout(showWindow, 1500);
 
     return win;
+  }
+
+  // Quitting closes windows one by one; save every window's tabs first
+  prepareToQuit() {
+    if (this.isQuitting) return;
+    this.isQuitting = true;
+    const tabs = [...this.windows.values()].filter(w => !w.isPrivate).flatMap(w => w.tabController.tabs);
+    if (tabs.length) storageManager.saveSession(tabs);
+  }
+
+  // Links from other apps open in the front window
+  openUrl(url) {
+    if (!/^(https?|file):/i.test(url)) return;
+    const info = [...this.windows.values()].filter(w => !w.isPrivate).pop();
+    if (!info) {
+      this.createWindow(false, { urls: [url] });
+      return;
+    }
+    if (info.window.isMinimized()) info.window.restore();
+    info.window.focus();
+    info.tabController.createTab(url, { active: true });
   }
 
   getWindowInfo(win) {
@@ -213,61 +202,75 @@ class WindowManager {
     }
   }
 
-  handleAction(action, payload = {}) {
-    const winInfo = this.getFocusedWindowInfo();
-    if (!winInfo) return;
-    const { window, tabController } = winInfo;
+  // The same shortcuts work whether a page or the browser's own UI has focus
+  attachShortcuts(contents, win) {
+    contents.on('before-input-event', (event, input) => {
+      const action = input.type === 'keyDown' && matchShortcut(input, process.platform === 'darwin');
+      if (action) {
+        event.preventDefault();
+        this.handleAction(action.name, action.payload, win);
+      }
+    });
+  }
 
-    switch (action) {
-      case 'new-tab':
-        tabController.createTab(payload.url || 'aether://newtab');
-        break;
-      case 'close-tab':
-        tabController.closeTab(payload.tabId || tabController.activeTabId);
-        break;
-      case 'restore-closed-tab':
-        tabController.restoreClosedTab();
-        break;
-      case 'open-find-in-page':
-        window.webContents.send('trigger-find-in-page');
-        break;
-      case 'reload':
-        tabController.reload(payload.tabId, false);
-        break;
-      case 'force-reload':
-        tabController.reload(payload.tabId, true);
-        break;
-      case 'zoom-in': {
-        const t = tabController.getActiveTab();
-        if (t) tabController.setZoom(t.id, (t.zoomFactor || 1) + 0.1);
-        break;
-      }
-      case 'zoom-out': {
-        const t = tabController.getActiveTab();
-        if (t) tabController.setZoom(t.id, (t.zoomFactor || 1) - 0.1);
-        break;
-      }
-      case 'zoom-reset': {
-        const t = tabController.getActiveTab();
-        if (t) tabController.setZoom(t.id, 1.0);
-        break;
-      }
-      case 'open-history':
-        tabController.createTab('aether://history');
-        break;
-      case 'open-bookmarks':
-        tabController.createTab('aether://bookmarks');
-        break;
-      case 'bookmark-current-tab':
-        window.webContents.send('trigger-bookmark-current');
-        break;
-      case 'go-back':
-        tabController.goBack();
-        break;
-      case 'go-forward':
-        tabController.goForward();
-        break;
+  handleAction(action, payload = {}, win = null) {
+    const info = (win && this.getWindowInfo(win)) || this.getFocusedWindowInfo();
+    if (!info) {
+      if (action === 'new-tab' || action === 'new-window') this.createWindow(false);
+      return;
     }
+    const { window, tabController: tabs } = info;
+    const active = tabs.getActiveTab();
+    // A page keeps keyboard focus until the UI takes it
+    const tell = (channel, data) => { window.webContents.focus(); window.webContents.send(channel, data); };
+
+    const actions = {
+      'new-tab': () => { tabs.createTab(payload.url || 'aether://newtab'); window.webContents.focus(); },
+      'new-window': () => this.createWindow(false),
+      'new-private-window': () => this.createWindow(true),
+      'close-tab': () => tabs.closeTab(payload.tabId || tabs.activeTabId),
+      'close-window': () => window.close(),
+      'restore-closed-tab': () => tabs.restoreClosedTab(),
+      'cycle-tab': () => tabs.cycleTab(payload.direction),
+      'select-tab': () => tabs.tabs[payload.index] && tabs.switchTab(tabs.tabs[payload.index].id),
+      'select-last-tab': () => tabs.switchTab(tabs.tabs[tabs.tabs.length - 1].id),
+      reload: () => tabs.reload(payload.tabId, false),
+      'force-reload': () => tabs.reload(payload.tabId, true),
+      stop: () => tabs.stop(),
+      'go-back': () => tabs.goBack(),
+      'go-forward': () => tabs.goForward(),
+      'zoom-in': () => active && tabs.setZoom(active.id, (active.zoomFactor || 1) + 0.1),
+      'zoom-out': () => active && tabs.setZoom(active.id, (active.zoomFactor || 1) - 0.1),
+      'zoom-reset': () => active && tabs.setZoom(active.id, 1),
+      'toggle-fullscreen': () => window.setFullScreen(!window.isFullScreen()),
+      'toggle-devtools': () => tabs.toggleDevTools(),
+      'toggle-mobile': () => tabs.toggleMobileMode(),
+      print: () => tabs.print(),
+      'print-pdf': () => tabs.printToPdf(),
+      'view-source': () => active && /^https?:/i.test(active.url) && tabs.createTab(`view-source:${active.url}`),
+      'open-history': () => tabs.createTab('aether://history'),
+      'open-bookmarks': () => tabs.createTab('aether://bookmarks'),
+      'open-downloads': () => tabs.createTab('aether://downloads'),
+      'open-settings': () => {
+        const open = tabs.tabs.find(t => t.url === 'aether://settings');
+        if (open) tabs.switchTab(open.id);
+        else tabs.createTab('aether://settings');
+      },
+      'open-find-in-page': () => tell('trigger-find-in-page'),
+      'focus-omnibox': () => tell('trigger-focus-omnibox'),
+      'bookmark-current-tab': () => window.webContents.send('trigger-bookmark-current'),
+      'toggle-bookmarks-bar': () => {
+        const settings = storageManager.saveSettings({ showBookmarksBar: storageManager.getSettings().showBookmarksBar === false });
+        this.broadcast('settings-updated', settings);
+      },
+      'tab-search': () => tell('trigger-tab-search'),
+      'web-capture': () => tell('trigger-web-capture'),
+      'command-palette': () => tell('trigger-command-palette'),
+      'reader-mode': () => tell('trigger-reading-mode'),
+      'quick-notes': () => tell('trigger-quick-notes'),
+      'clear-browsing-data': () => tell('trigger-clear-browsing-data')
+    };
+    if (actions[action]) actions[action]();
   }
 
   snapWindow(win, layout, workAreaOverride = null) {

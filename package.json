@@ -1,16 +1,18 @@
 {
   "name": "aether-browser",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "AETHER Browser — Explore Without Limits. Modern, fast, and secure desktop web browser built with Electron and Chromium",
   "main": "main.js",
   "scripts": {
     "start": "node scripts/run-electron.js",
     "test": "node tests/run-all.js",
-    "test:e2e": "node -e \"const cp = require('child_process'); const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE; const child = cp.spawn(require('electron'), ['--no-sandbox', '--disable-gpu', 'tests/e2e-verification.js'], { env, stdio: 'inherit' }); child.on('exit', (c) => process.exit(c));\"",
+    "test:e2e": "node -e \"const cp = require('child_process'); const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE; const child = cp.spawn(require('electron'), ['--disable-gpu', 'tests/e2e-verification.js'], { env, stdio: 'inherit' }); child.on('exit', (c) => process.exit(c));\"",
+    "test:live": "electron tests/live-app.js",
+    "test:connect": "electron tests/live-connect.js",
     "test:integration": "node tests/integration.test.js",
     "server:test": "node scripts/test-server.js",
     "dist:win": "electron-builder --win --x64",
-    "dist:mac": "electron-builder --mac --universal",
+    "dist:mac": "electron-builder --mac dmg --arm64 --x64",
     "dist:linux": "electron-builder --linux AppImage deb tar.gz --x64",
     "dist:all": "electron-builder -mwl",
     "pack:win": "electron-builder --win --dir --x64",
@@ -73,35 +75,54 @@
       "shortcutName": "AETHER Browser"
     },
     "mac": {
-      "icon": "assets/branding/icon.png",
+      "icon": "assets/branding/icon.icns",
       "target": [
         {
           "target": "dmg",
           "arch": [
-            "x64",
-            "arm64"
+            "arm64",
+            "x64"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "x64",
-            "arm64"
+            "arm64",
+            "x64"
           ]
         }
       ],
       "category": "public.app-category.productivity",
-      "artifactName": "AETHER-Browser-${version}-mac-${arch}.${ext}"
+      "artifactName": "AETHER-Browser-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "assets/mac/entitlements.plist",
+      "entitlementsInherit": "assets/mac/entitlements.plist",
+      "extendInfo": {
+        "LSFileQuarantineEnabled": true,
+        "NSCameraUsageDescription": "A website you allowed wants to use the camera.",
+        "NSMicrophoneUsageDescription": "A website you allowed wants to use the microphone.",
+        "NSLocationUsageDescription": "A website you allowed wants to know your location.",
+        "NSLocationWhenInUseUsageDescription": "A website you allowed wants to know your location."
+      }
     },
     "dmg": {
+      "title": "AETHER Browser ${version}",
+      "icon": "assets/branding/icon.icns",
+      "iconSize": 110,
+      "window": {
+        "width": 540,
+        "height": 380
+      },
       "contents": [
         {
-          "x": 130,
-          "y": 220
+          "x": 140,
+          "y": 180
         },
         {
-          "x": 410,
-          "y": 220,
+          "x": 400,
+          "y": 180,
           "type": "link",
           "path": "/Applications"
         }
@@ -140,11 +161,32 @@
       "assets/**/*",
       "data/.gitkeep",
       "!scripts/**",
-      "!tests/**"
-    ]
+      "!tests/**",
+      "!assets/mac/**"
+    ],
+    "protocols": [
+      {
+        "name": "Web address",
+        "schemes": [
+          "http",
+          "https"
+        ],
+        "role": "Viewer"
+      }
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
+    }
   },
   "devDependencies": {
-    "electron": "^45.3.0",
-    "electron-builder": "^24.13.3"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@ghostery/adblocker": "^2.20.3"
   }
 }

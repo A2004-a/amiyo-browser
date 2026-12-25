@@ -39,7 +39,7 @@
           <div class="browser-brand-logo" style="background:transparent;box-shadow:none;">
             <img src="assets/branding/icon.png" width="22" height="22" alt="AETHER" style="object-fit:contain;display:block;" />
           </div>
-          <span id="private-badge" class="private-indicator" style="display: none;">🕶️ Incognito</span>
+          <span id="private-badge" class="private-indicator" style="display: none;">Incognito</span>
         </div>
         <div id="tabs-strip"></div>
         <button id="new-tab-btn" title="New Tab (Ctrl+T)">
@@ -127,9 +127,14 @@
           <button class="omnibox-action-btn" id="share-tool-btn" title="AETHER Share Sheet (Mobile QR, Clean Link, Email)">
             <svg class="icon" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
           </button>
-          <button class="omnibox-action-btn" id="vpn-tool-btn" title="AETHER Secure VPN — Encrypted Tunnel &amp; Virtual Location">
-            <svg class="icon" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v2h-2V7zm0 4h2v6h-2v-6z"/></svg>
-            <span class="vpn-badge hidden" id="vpn-badge">VPN</span>
+          <button class="omnibox-action-btn hidden" id="login-fill-btn" title="Fill in your saved password">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0-6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm0 8c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm-6 4c.22-.72 3.31-2 6-2 2.7 0 5.8 1.29 6 2H6z"/></svg>
+          </button>
+          <button class="omnibox-action-btn hidden" id="ai-connect-btn" title="AI Connections">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M16 7V3h-2v4h-4V3H8v4H6v6l3.5 3.5V21h5v-4.5L18 13V7h-2zm0 5.2l-3.5 3.5V19h-1v-3.3L8 12.2V9h8v3.2z"/></svg>
+          </button>
+          <button class="omnibox-action-btn" id="proxy-tool-btn" title="Proxy: off">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
           </button>
           <button class="omnibox-action-btn" id="shields-tool-btn" title="AETHER Shield — Zero-Telemetry Privacy &amp; Tracking Protection">
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
@@ -151,7 +156,7 @@
                 </div>
                 <div>
                   <div class="shields-title">AETHER Shield</div>
-                  <div class="shields-subtitle" id="shields-site-domain">Zero-Telemetry Active</div>
+                  <div class="shields-subtitle" id="shields-site-domain"></div>
                 </div>
               </div>
               <label class="toggle-switch">
@@ -159,25 +164,13 @@
                 <span class="toggle-slider"></span>
               </label>
             </div>
-            <div class="shields-stat-grid" style="grid-template-columns: repeat(4, 1fr);">
+            <div class="shields-stat-grid" style="grid-template-columns: 1fr;">
               <div class="shields-stat-card">
                 <div class="shields-stat-count" id="shields-blocked-count">0</div>
-                <div class="shields-stat-label">Blocked</div>
-              </div>
-              <div class="shields-stat-card">
-                <div class="shields-stat-count" id="shields-bandwidth-saved">0 KB</div>
-                <div class="shields-stat-label">Data Saved</div>
-              </div>
-              <div class="shields-stat-card">
-                <div class="shields-stat-count" id="shields-time-saved">0.0 s</div>
-                <div class="shields-stat-label">Time Saved</div>
-              </div>
-              <div class="shields-stat-card">
-                <div class="shields-stat-count" id="shields-co2-saved">0.00 g</div>
-                <div class="shields-stat-label">CO2 Saved</div>
+                <div class="shields-stat-label">Blocked on this page</div>
               </div>
             </div>
-            <!-- Brave Shield Mode Selector (Standard vs Aggressive) -->
+            <!-- Shield Mode Selector (Standard vs Aggressive) -->
             <div class="shields-mode-selector">
               <button class="shields-mode-btn active" id="shields-mode-standard" data-mode="standard">Standard</button>
               <button class="shields-mode-btn" id="shields-mode-aggressive" data-mode="aggressive">Aggressive</button>
@@ -193,7 +186,7 @@
               <div class="shields-toggle-row">
                 <div>
                   <div>Social Media Tracker Shield</div>
-                  <div class="shields-toggle-desc">Block Facebook, Twitter, Google OneTap &amp; TikTok</div>
+                  <div class="shields-toggle-desc">Block Facebook, X and TikTok trackers</div>
                 </div>
                 <span class="shields-status-tag" id="shields-tag-social">BLOCKED</span>
               </div>
@@ -206,10 +199,10 @@
               </div>
               <div class="shields-toggle-row">
                 <div>
-                  <div>CNAME Cloaking Shield</div>
-                  <div class="shields-toggle-desc">Unmask &amp; neutralize veiled 3rd-party trackers</div>
+                  <div>Disguised Trackers</div>
+                  <div class="shields-toggle-desc">Block tracker subdomains such as metrics.example.com</div>
                 </div>
-                <span class="shields-status-tag" id="shields-tag-cname">UNCLOAKED</span>
+                <span class="shields-status-tag" id="shields-tag-cname">ACTIVE</span>
               </div>
               <div class="shields-toggle-row">
                 <div>
@@ -235,7 +228,7 @@
               <div class="shields-toggle-row">
                 <div>
                   <div>Block Scripts (JavaScript)</div>
-                  <div class="shields-toggle-desc">Brave Shield: disable JS execution on this site</div>
+                  <div class="shields-toggle-desc">Disable JS execution on this site</div>
                 </div>
                 <label class="toggle-switch small">
                   <input type="checkbox" id="shields-script-toggle" />
@@ -252,346 +245,20 @@
               <div class="shields-toggle-row">
                 <div>
                   <div>Strict Anti-Fingerprinting</div>
-                  <div class="shields-toggle-desc">Brave Farbling: Canvas, Font &amp; Audio noise defenses</div>
+                  <div class="shields-toggle-desc">Canvas, Font &amp; Audio noise defenses</div>
                 </div>
-                <span class="shields-status-tag" id="shields-tag-fp">FARBLING</span>
+                <span class="shields-status-tag" id="shields-tag-fp">ON</span>
               </div>
             </div>
-            <!-- Blocked Requests Audit List (Brave Advanced View) -->
-            <button class="shields-view-items-btn" id="shields-view-items-btn">🔍 View Blocked Items (<span id="shields-items-btn-count">0</span>)</button>
+            <!-- Blocked Requests Audit List  -->
+            <button class="shields-view-items-btn" id="shields-view-items-btn">View Blocked Items (<span id="shields-items-btn-count">0</span>)</button>
             <div id="shields-blocked-items-list" class="shields-blocked-list hidden"></div>
             <div class="shields-footer">
               <button class="shields-site-btn" id="shields-toggle-site-btn">Turn Shields Off for this site</button>
             </div>
           </div>
 
-          <!-- AETHER Secure VPN Dropdown Popover -->
-          <div id="vpn-popover" class="vpn-popover hidden">
-            <div class="vpn-header">
-              <div class="vpn-brand">
-                <div class="vpn-emblem">
-                  <svg class="icon" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 6h2v2h-2V7zm0 4h2v6h-2v-6z"/></svg>
-                </div>
-                <div>
-                  <div class="vpn-title">AETHER Secure VPN</div>
-                  <div class="vpn-subtitle" id="vpn-status-text">Disconnected</div>
-                </div>
-              </div>
-              <div class="vpn-header-actions">
-                <label class="toggle-switch small">
-                  <input type="checkbox" id="vpn-master-toggle" />
-                  <span class="toggle-slider"></span>
-                </label>
-                <button class="vpn-close-btn" id="vpn-close-btn" title="Close VPN panel (Esc)">
-                  <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Category Navigation Tabs -->
-            <div class="vpn-cat-tabs">
-              <button class="vpn-cat-tab active" id="vpn-cat-tunnel-btn" data-vpn-tab="tunnel">⚡ Tunnel</button>
-              <button class="vpn-cat-tab" id="vpn-cat-shields-btn" data-vpn-tab="shields">🛡️ Security &amp; Privacy</button>
-              <button class="vpn-cat-tab" id="vpn-cat-split-btn" data-vpn-tab="split">🔀 Split Tunnel</button>
-            </div>
-
-            <!-- Panel 1: Tunnel & Connection -->
-            <div id="vpn-panel-tunnel" class="vpn-panel active">
-              <!-- Quick Connect Action Card -->
-              <div class="vpn-power-hero">
-                <button id="vpn-power-btn" class="vpn-power-btn">
-                  <span class="vpn-power-icon">
-                    <svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A7.92 7.92 0 0 1 20 12c0 4.41-3.59 8-8 8s-8-3.59-8-8c0-2.38 1.05-4.52 2.73-5.99L5.31 4.59C3.27 6.4 2 9.05 2 12c0 5.52 4.48 10 10 10s10-4.48 10-10c0-2.95-1.27-5.6-3.17-7.83z"/></svg>
-                  </span>
-                  <span id="vpn-power-label">QUICK CONNECT</span>
-                </button>
-              </div>
-
-              <!-- Pause / Snooze VPN Bar -->
-              <div class="vpn-pause-bar" id="vpn-pause-bar">
-                <span class="vpn-pause-label">Pause:</span>
-                <button class="vpn-snooze-btn" data-pause="5">5m</button>
-                <button class="vpn-snooze-btn" data-pause="15">15m</button>
-                <button class="vpn-snooze-btn" data-pause="60">1h</button>
-                <button class="vpn-resume-btn hidden" id="vpn-resume-btn">▶️ Resume</button>
-                <span class="vpn-pause-countdown hidden" id="vpn-pause-countdown">05:00</span>
-              </div>
-
-              <!-- Specialty Location Filter Pills -->
-              <div class="vpn-specialty-pills" id="vpn-specialty-pills">
-                <button class="vpn-pill active" data-specialty="all">All</button>
-                <button class="vpn-pill" data-specialty="streaming">🎬 Streaming</button>
-                <button class="vpn-pill" data-specialty="p2p">⚡ P2P</button>
-                <button class="vpn-pill" data-specialty="secure-core">🛡️ Secure Core</button>
-                <button class="vpn-pill" data-specialty="tor">🧅 Onion</button>
-              </div>
-
-              <!-- Server Location Selector -->
-              <div class="vpn-location-card">
-                <div class="vpn-card-label">Virtual Location</div>
-                <select id="vpn-location-select" class="vpn-select">
-                  <option value="optimal">🌍 Optimal Location (Lowest Load &amp; Ping)</option>
-                  <option value="us-east">🇺🇸 United States (New York) [28ms]</option>
-                  <option value="us-west">🇺🇸 United States (Los Angeles) [45ms]</option>
-                  <option value="de-fra">🇩🇪 Germany (Frankfurt) [32ms]</option>
-                  <option value="nl-ams">🇳🇱 Netherlands (Amsterdam) [29ms]</option>
-                  <option value="uk-lon">🇬🇧 United Kingdom (London) [35ms]</option>
-                  <option value="sg-sin">🇸🇬 Singapore [58ms]</option>
-                  <option value="jp-tyo">🇯🇵 Japan (Tokyo) [64ms]</option>
-                  <option value="ca-tor">🇨🇦 Canada (Toronto) [38ms]</option>
-                  <option value="ch-zrh">🇨🇭 Switzerland (Zurich - Privacy Haven) [34ms]</option>
-                  <option value="se-sto">🇸🇪 Sweden (Stockholm) [37ms]</option>
-                  <option value="is-rey">🇮🇸 Iceland (Reykjavik - Ultra-Private) [49ms]</option>
-                </select>
-              </div>
-
-              <!-- Protocol Mode Selector -->
-              <div class="vpn-protocol-tabs">
-                <button class="vpn-proto-btn active" id="vpn-proto-wireguard" data-proto="wireguard">⚡ WireGuard</button>
-                <button class="vpn-proto-btn" id="vpn-proto-stealth" data-proto="stealth-tls">🛡️ Stealth TLS</button>
-                <button class="vpn-proto-btn" id="vpn-proto-openvpn" data-proto="openvpn">🔒 OpenVPN</button>
-              </div>
-
-              <!-- Real-time Stats Grid -->
-              <div class="vpn-stat-grid">
-                <div class="vpn-stat-card">
-                  <div class="vpn-stat-label">Virtual IP</div>
-                  <div class="vpn-stat-val" id="vpn-ip-val">Protected</div>
-                </div>
-                <div class="vpn-stat-card">
-                  <div class="vpn-stat-label">Ping / Latency</div>
-                  <div class="vpn-stat-val" id="vpn-latency-val">-- ms</div>
-                </div>
-                <div class="vpn-stat-card">
-                  <div class="vpn-stat-label">Session Duration</div>
-                  <div class="vpn-stat-val" id="vpn-session-time-val">00:00</div>
-                </div>
-                <div class="vpn-stat-card">
-                  <div class="vpn-stat-label">Data Encrypted</div>
-                  <div class="vpn-stat-val" id="vpn-traffic-val">0 KB</div>
-                </div>
-                <div class="vpn-stat-card">
-                  <div class="vpn-stat-label">Tunnel Protocol</div>
-                  <div class="vpn-stat-val" id="vpn-active-proto-val">WireGuard</div>
-                </div>
-                <div class="vpn-stat-card">
-                  <div class="vpn-stat-label">Download / Upload</div>
-                  <div class="vpn-stat-val" id="vpn-down-up-val">0 / 0 KB</div>
-                </div>
-              </div>
-
-              <!-- AETHER Turbo Accelerator Card -->
-              <div class="vpn-turbo-card">
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">⚡ AETHER Turbo Accelerator</div>
-                    <div class="vpn-row-desc">Multi-stream BBR socket pacing (+320% throughput boost)</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-turbo-toggle" checked />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-              </div>
-
-              <!-- Real-Time Speed Test Card -->
-              <div class="vpn-speedtest-card">
-                <div class="vpn-speedtest-header">
-                  <div>
-                    <div class="vpn-row-title">🚀 Real-Time Speed Test</div>
-                    <div class="vpn-row-desc">Measure live tunnel bandwidth &amp; ping</div>
-                  </div>
-                  <button id="vpn-speedtest-btn" class="vpn-speedtest-run-btn">Run Test</button>
-                </div>
-                <div id="vpn-speedtest-results" class="vpn-speedtest-results hidden">
-                  <div class="vpn-speed-item">
-                    <span class="vpn-speed-metric-lbl">Download</span>
-                    <span class="vpn-speed-metric-val" id="vpn-speed-down">-- Mbps</span>
-                  </div>
-                  <div class="vpn-speed-item">
-                    <span class="vpn-speed-metric-lbl">Upload</span>
-                    <span class="vpn-speed-metric-val" id="vpn-speed-up">-- Mbps</span>
-                  </div>
-                  <div class="vpn-speed-item">
-                    <span class="vpn-speed-metric-lbl">Ping / Jitter</span>
-                    <span class="vpn-speed-metric-val" id="vpn-speed-ping">-- ms</span>
-                  </div>
-                </div>
-                <div class="vpn-speed-quality hidden" id="vpn-speed-quality"></div>
-              </div>
-            </div>
-
-            <!-- Panel 2: Security & Protection -->
-            <div id="vpn-panel-shields" class="vpn-panel hidden">
-              <!-- IP Reputation & Dark Web Shield Card -->
-              <div class="vpn-reputation-card" id="vpn-reputation-card">
-                <div class="vpn-reputation-header">
-                  <span class="vpn-reputation-title">🛡️ IP Reputation &amp; Dark Web Shield</span>
-                  <span class="vpn-reputation-badge" id="vpn-ip-trust-badge">100% Clean</span>
-                </div>
-                <div class="vpn-reputation-sub" id="vpn-ip-reputation-detail">0/92 Blacklists • Spamhaus Clean • Zero Dark Web Breaches</div>
-              </div>
-
-              <!-- Multi-Hop (Double VPN) Card -->
-              <div class="vpn-multihop-card">
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Double VPN / Multi-Hop</div>
-                    <div class="vpn-row-desc">Route through 2 independent countries</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-multihop-toggle" />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div id="vpn-multihop-details" class="vpn-multihop-details hidden">
-                  <div class="vpn-hop-chain">
-                    <span class="vpn-hop-tag" id="vpn-entry-tag">🇨🇭 Switzerland</span>
-                    <span class="vpn-hop-arrow">➔</span>
-                    <select id="vpn-exit-select" class="vpn-mini-select">
-                      <option value="nl-ams">🇳🇱 Netherlands</option>
-                      <option value="de-fra">🇩🇪 Germany</option>
-                      <option value="is-rey">🇮🇸 Iceland</option>
-                      <option value="se-sto">🇸🇪 Sweden</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Rotating IP Engine Card -->
-              <div class="vpn-rotating-card">
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Rotating IP Engine</div>
-                    <div class="vpn-row-desc">Automatically shuffles IP address periodically</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-rotating-toggle" />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-rotate-btn-row">
-                  <button id="vpn-rotate-now-btn" class="vpn-shuffle-btn">🔀 Shuffle IP Now</button>
-                  <span id="vpn-rotation-status" class="vpn-rotation-badge">Static</span>
-                </div>
-              </div>
-
-              <div class="vpn-toggle-list">
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Threat Protection (CleanWeb)</div>
-                    <div class="vpn-row-desc">Block malware, phishing &amp; cryptominers at DNS layer</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-threat-toggle" checked />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Threat Filtering Sensitivity</div>
-                    <div class="vpn-row-desc">Standard (Malware) or Strict (+Miners &amp; Tracking)</div>
-                  </div>
-                  <select id="vpn-threat-level-select" class="vpn-mini-select">
-                    <option value="strict">Strict (Maximum Defense)</option>
-                    <option value="standard">Standard (Basic Filter)</option>
-                  </select>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Post-Quantum Cryptography (Kyber-1024)</div>
-                    <div class="vpn-row-desc">Quantum-resistant ML-KEM exchange to defeat future decryption</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-quantum-toggle" checked />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Camouflage / Stealth Mode</div>
-                    <div class="vpn-row-desc">Disguise VPN traffic as standard HTTPS to bypass DPI</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-stealth-toggle" />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Tor over VPN (Onion Gateway)</div>
-                    <div class="vpn-row-desc">Route encrypted traffic into the Tor network</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-tor-toggle" />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Emergency Kill Switch</div>
-                    <div class="vpn-row-desc">Drop all traffic if secure tunnel disconnects</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-killswitch-toggle" checked />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">DNS Leak Shield</div>
-                    <div class="vpn-row-desc">Force Encrypted DNS-over-HTTPS (Cloudflare / Quad9)</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-dnsleak-toggle" checked />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">WebRTC IP Shield</div>
-                    <div class="vpn-row-desc">Prevent browser from exposing real physical IP via WebRTC</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-webrtc-toggle" checked />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-                <div class="vpn-toggle-row">
-                  <div>
-                    <div class="vpn-row-title">Auto-Connect on Public Wi-Fi</div>
-                    <div class="vpn-row-desc">Automatically protect your connection on untrusted networks</div>
-                  </div>
-                  <label class="toggle-switch small">
-                    <input type="checkbox" id="vpn-autoconnect-toggle" />
-                    <span class="toggle-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <!-- Panel 3: Split Tunneling -->
-            <div id="vpn-panel-split" class="vpn-panel hidden">
-              <div class="vpn-bypass-card">
-                <div class="vpn-split-header">
-                  <div class="vpn-card-label">Split Tunneling</div>
-                  <select id="vpn-split-mode-select" class="vpn-mini-select">
-                    <option value="bypass">Bypass Selected Domains</option>
-                    <option value="only_vpn">Tunnel Only Selected (Reverse)</option>
-                  </select>
-                </div>
-                <div class="vpn-bypass-chips" id="vpn-bypass-chips">
-                  <span class="vpn-chip">localhost</span>
-                  <span class="vpn-chip">127.0.0.1</span>
-                  <span class="vpn-chip">*.local</span>
-                </div>
-                <div class="vpn-add-bypass-row">
-                  <input type="text" id="vpn-new-bypass-input" placeholder="e.g. streaming.com or *.corp" class="vpn-input" />
-                  <button id="vpn-add-bypass-btn" class="vpn-add-btn">Add</button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <div id="proxy-popover" class="shields-popover proxy-popover hidden" role="dialog" aria-label="Proxy"></div>
         </div>
 
         <!-- Toolbar Right Actions -->
@@ -632,7 +299,7 @@
               </button>
             </div>
           </div>
-          <button class="nav-btn ai-sparkle-btn" id="ai-tool-btn" title="AETHER Intelligence (Ctrl+Shift+A)">
+          <button class="nav-btn ai-sparkle-btn" id="ai-tool-btn" title="AETHER Intelligence (Ctrl+Shift+Space)">
             <svg class="icon" viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
             <span class="ai-sparkle-label">Ask AETHER</span>
           </button>
@@ -651,11 +318,11 @@
         <!-- AETHER Nexus Menu Dropdown -->
         <div id="chrome-app-menu" class="chrome-menu-dropdown hidden">
           <div class="chrome-menu-item" id="menu-ai">
-            <span class="menu-label">✨ AETHER Intelligence</span>
-            <span class="menu-shortcut">Ctrl+Shift+A</span>
+            <span class="menu-label">AETHER Intelligence</span>
+            <span class="menu-shortcut">Ctrl+Shift+Space</span>
           </div>
           <div class="chrome-menu-item" id="menu-command-palette">
-            <span class="menu-label">⌘ Command Palette</span>
+            <span class="menu-label">Command Palette</span>
             <span class="menu-shortcut">Ctrl+K</span>
           </div>
           <div class="chrome-menu-divider"></div>
@@ -683,11 +350,11 @@
           </div>
           <div class="chrome-menu-divider"></div>
           <div class="chrome-menu-item" id="menu-bookmarks">
-            <span class="menu-label">AETHER Vault: Bookmarks</span>
+            <span class="menu-label">Bookmarks</span>
             <span class="menu-shortcut">Ctrl+Shift+O</span>
           </div>
           <div class="chrome-menu-item" id="menu-history">
-            <span class="menu-label">AETHER Vault: History</span>
+            <span class="menu-label">History</span>
             <span class="menu-shortcut">Ctrl+H</span>
           </div>
           <div class="chrome-menu-item" id="menu-downloads">
@@ -704,46 +371,46 @@
             <span class="menu-shortcut">Ctrl+P</span>
           </div>
           <div class="chrome-menu-item" id="menu-capture">
-            <span class="menu-label">📸 AETHER Prism Capture</span>
+            <span class="menu-label">Take Screenshot</span>
             <span class="menu-shortcut">Ctrl+Shift+S</span>
           </div>
           <div class="chrome-menu-item" id="menu-split">
-            <span class="menu-label">🪟 AETHER Split Screen</span>
+            <span class="menu-label">Split Screen</span>
           </div>
           <div class="chrome-menu-item" id="menu-device-mode">
-            <span class="menu-label" id="menu-device-label">📱 Request Mobile Site</span>
+            <span class="menu-label" id="menu-device-label">Request Mobile Site</span>
             <span class="menu-shortcut">Ctrl+Shift+M</span>
           </div>
           <div class="chrome-menu-item" id="menu-reading-list">
-            <span class="menu-label">📖 Reading List (Read Later)</span>
+            <span class="menu-label">Reading List (Read Later)</span>
           </div>
           <div class="chrome-menu-item" id="menu-passwords">
-            <span class="menu-label">🔑 Passwords Vault &amp; Generator</span>
+            <span class="menu-label">Passwords</span>
           </div>
           <div class="chrome-menu-item" id="menu-task-manager">
-            <span class="menu-label">⚡ AETHER Pulse (Task Manager)</span>
+            <span class="menu-label">Task Manager</span>
             <span class="menu-shortcut">Shift+Esc</span>
           </div>
           <div class="chrome-menu-divider"></div>
           <div class="chrome-menu-item" id="menu-share">
-            <span class="menu-label">↗️ AETHER Share Sheet &amp; QR Code</span>
+            <span class="menu-label">Share and QR Code</span>
           </div>
           <div class="chrome-menu-item" id="menu-quick-notes">
-            <span class="menu-label">💡 AETHER Notes</span>
+            <span class="menu-label">AETHER Notes</span>
             <span class="menu-shortcut">Ctrl+Alt+N</span>
           </div>
           <div class="chrome-menu-item" id="menu-eyedropper">
-            <span class="menu-label">🎨 Eyedropper / Color Picker</span>
+            <span class="menu-label">Eyedropper / Color Picker</span>
           </div>
           <div class="chrome-menu-item" id="menu-diagnostics">
-            <span class="menu-label">🌐 Network Latency Diagnostics</span>
+            <span class="menu-label">Network Latency Diagnostics</span>
           </div>
           <div class="chrome-menu-item" id="menu-shortcuts">
-            <span class="menu-label">⌨️ Keyboard Shortcuts</span>
+            <span class="menu-label">Keyboard Shortcuts</span>
             <span class="menu-shortcut">Ctrl+/</span>
           </div>
           <div class="chrome-menu-item" id="menu-clear-browsing-data">
-            <span class="menu-label">🧹 Clear browsing data...</span>
+            <span class="menu-label">Clear browsing data...</span>
             <span class="menu-shortcut">Ctrl+Shift+Del</span>
           </div>
           <div class="chrome-menu-divider"></div>
@@ -847,7 +514,7 @@
               <span>Reader View</span>
             </div>
             <div class="reader-controls">
-              <button class="reader-btn" id="reader-speech-btn" title="Edge Read Aloud (Ctrl+Shift+U)">🔊 Read Aloud</button>
+              <button class="reader-btn" id="reader-speech-btn" title="Read Aloud (Ctrl+Shift+U)">Read Aloud</button>
               <button class="reader-btn" id="reader-font-smaller" title="Decrease font size">A−</button>
               <button class="reader-btn" id="reader-font-larger" title="Increase font size">A+</button>
               <button class="reader-btn" id="reader-font-family" title="Toggle font family">Font</button>
@@ -856,14 +523,14 @@
                 <button class="reader-theme-btn sepia" data-reader-theme="sepia" title="Sepia theme"></button>
                 <button class="reader-theme-btn light" data-reader-theme="light" title="Light theme"></button>
               </div>
-              <button class="reader-btn close-reader-btn" id="reader-close-btn" title="Exit Reader View">✕ Close</button>
+              <button class="reader-btn close-reader-btn" id="reader-close-btn" title="Exit Reader View">Close</button>
             </div>
           </div>
 
           <!-- Microsoft Edge-style Read Aloud Floating Speech Bar -->
           <div id="reader-speech-bar" class="reader-speech-bar hidden">
             <button class="speech-ctrl-btn" id="speech-play-btn" title="Play / Pause">▶ Play</button>
-            <button class="speech-ctrl-btn" id="speech-stop-btn" title="Stop">⏹ Stop</button>
+            <button class="speech-ctrl-btn" id="speech-stop-btn" title="Stop">Stop</button>
             <div class="speech-group">
               <span class="speech-label">Speed:</span>
               <select id="speech-rate-select" class="speech-select">
@@ -910,10 +577,10 @@
 
           <!-- Quick Action Chips -->
           <div class="ai-quick-actions">
-            <button class="ai-chip" data-action="summarize">📄 Summarize Page</button>
-            <button class="ai-chip" data-action="highlights">✨ Key Highlights</button>
-            <button class="ai-chip" data-action="explain">💡 Explain Simply</button>
-            <button class="ai-chip" data-action="actionable">🎯 Action Items</button>
+            <button class="ai-chip" data-action="summarize">Summarize Page</button>
+            <button class="ai-chip" data-action="highlights">Key Highlights</button>
+            <button class="ai-chip" data-action="explain">Explain Simply</button>
+            <button class="ai-chip" data-action="actionable">Action Items</button>
           </div>
 
           <!-- Messages Area -->
@@ -970,9 +637,9 @@
           <!-- Category Filter Pills -->
           <div class="keep-filter-pills">
             <button class="keep-pill active" data-filter="all">All</button>
-            <button class="keep-pill" data-filter="pinned">📌 Pinned</button>
-            <button class="keep-pill" data-filter="checklist">☑️ Todo</button>
-            <button class="keep-pill" data-filter="webclip">🔗 Web Clips</button>
+            <button class="keep-pill" data-filter="pinned">Pinned</button>
+            <button class="keep-pill" data-filter="checklist">Todo</button>
+            <button class="keep-pill" data-filter="webclip">Web Clips</button>
           </div>
 
           <!-- Note Creator Box ("Take a note...") -->
@@ -1076,7 +743,7 @@
 
           <!-- Footer Stats -->
           <div class="keep-notes-footer">
-            <span id="keep-status-text">✓ Saved locally in AETHER Vault</span>
+            <span id="keep-status-text">Saved locally in AETHER Vault</span>
             <button class="keep-link-btn" id="keep-clear-all-btn">Clear All</button>
           </div>
         </aside>
@@ -1101,18 +768,21 @@
 
   <!-- Scripts -->
   <script src="js/utils.js"></script>
+  <script src="js/search-engines.js"></script>
   <script src="js/qrcode.js"></script>
   <script src="js/speech-engine.js"></script>
   <script src="js/state.js"></script>
   <script src="js/ipc-client.js"></script>
   <script src="js/theme-manager.js"></script>
   <script src="js/navigation.js"></script>
+  <script src="js/proxy-popover.js"></script>
   <script src="js/omnibox.js"></script>
   <script src="js/tab-manager.js"></script>
   <script src="js/homepage.js"></script>
   <script src="js/bookmark-manager.js"></script>
   <script src="js/history-manager.js"></script>
   <script src="js/download-manager.js"></script>
+  <script src="js/connect-settings.js"></script>
   <script src="js/settings-manager.js"></script>
   <script src="js/ai-panel.js"></script>
   <script src="js/keyboard-shortcuts.js"></script>

@@ -1,24 +1,21 @@
 /**
- * AETHER Shields — Enterprise-Grade Ad & Tracker Blocker, Anti-Fingerprinting & High-Speed Privacy Engine.
- * Built to match and exceed the speed, precision, and privacy standards of Brave Shields and uBlock Origin.
- * 
- * Features:
- *  1. Ultra-Fast High-Throughput Matching Engine (Sub-microsecond LRU Decision Cache & Zero-Allocation Dot-Scanner)
- *  2. 1000+ Comprehensive Global Ad Exchange, Telemetry & Tracker Domain Blocklist
- *  3. Brave De-AMP Engine v2.0 (Direct canonical publisher redirects from Google AMP)
- *  4. YouTube Ad-Skipper & Video Ad Defuser v2.0 (Instant fast-forward, pre-stubbed player response, zero-lag skip)
- *  5. Advanced URL Query Parameter Cleaner (Strips UTM, FBCLID, GCLID, and cross-site tracking tags)
- *  6. Cookie Consent Notice Blocker & Scroll Restorer (Fanboy's Annoyance & CMP auto-dismissal)
- *  7. Popunder & Click-Hijack Defusers (Neutralizes unsolicited ad windows & tab-unders)
- *  8. Anti-AdBlock Defuser & Header Bidding Stubs (Stubs googletag, pbjs, apstag, adsbygoogle to accelerate page load)
- *  9. Anti-Fingerprinting Shield (Brave Farbling: Canvas, Audio, WebGL & Hardware noise defense)
- * 10. Cross-Origin Referrer Trimming & Global Privacy Control (Sec-GPC & DNT enforcement)
- * 11. Standard & Aggressive Shields Modes with live per-site controls and blocked asset audit
+ * AETHER Shields: blocks ads, trackers and miners, upgrades to HTTPS, removes
+ * tracking parameters and reduces fingerprinting. Uses the built-in lists below
+ * plus the user's own rules.
  */
 
 const storageManager = require('./storage-manager');
-let vpnController = null;
-try { vpnController = require('./vpn-controller'); } catch (e) {}
+const { isLocalHost } = require('../src/js/search-engines');
+const filterLists = require('./filter-lists');
+
+// "shop.example.co.uk" -> "example.co.uk". Good enough to tell own files from third parties.
+function baseDomain(host) {
+  const parts = String(host || '').toLowerCase().split('.');
+  if (parts.length <= 2 || /^[\d.]+$/.test(host)) return parts.join('.');
+  const twoPartTld = parts[parts.length - 1].length === 2 && /^(co|com|net|org|gov|ac|edu|gob|or|ne|go)$/.test(parts[parts.length - 2]);
+  return parts.slice(twoPartTld ? -3 : -2).join('.');
+}
+const hostOf = url => { try { return new URL(url).hostname; } catch (e) { return ''; } };
 
 class ShieldsController {
   constructor() {
@@ -31,6 +28,13 @@ class ShieldsController {
     this.blockSocialTrackers = true;
     this.blockCryptoMiners = true;
     this.blockCnameCloaking = true;
+    this.httpsUpgrades = true;
+    this.httpsOnly = false;
+    this.youtubeAdSkip = true;
+    this.doNotTrack = true;
+    this.httpAllowed = new Set(); // hosts that do not support HTTPS
+    this.upgradedHosts = new Set();
+    this.sessions = new Set();
 
     this.stats = {
       totalBlocked: 0,
@@ -48,7 +52,7 @@ class ShieldsController {
       'connect.facebook.net', 'facebook.com/tr', 'platform.twitter.com',
       'syndication.twitter.com', 'analytics.twitter.com', 'platform.linkedin.com',
       'snap.licdn.com', 'analytics.tiktok.com', 'assets.pinterest.com',
-      'ct.pinterest.com', 'accounts.google.com/gsi', 'apis.google.com/js/platform.js'
+      'ct.pinterest.com'
     ]);
 
     // Crypto Mining Networks
@@ -82,7 +86,7 @@ class ShieldsController {
       'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'utm_reader', 'utm_name', 'utm_cid',
       'fbclid', 'gclid', 'gclsrc', 'dclid', 'msclkid', 'twclid', 'yclid', 'zanpid',
       'mc_eid', 'igshid', '_hsenc', '_hsmi', 'wickedid', 'rb_clickid', 's_kwcid',
-      '_ga', '_gl', 'ref_src', 'ref_url', 'mkt_tok', 'trk', 'tracking_id', 'gdfms', 'gdftrk', 'gdffi'
+      '_ga', '_gl', 'ref_src', 'ref_url', 'mkt_tok', 'gdfms', 'gdftrk', 'gdffi'
     ]);
 
     // High-performance domain blocklists (1000+ top ad exchanges, networks & servers)
@@ -198,29 +202,16 @@ class ShieldsController {
     this._cachedScriptlet = null;
   }
 
+  /** Loads everything saved in Settings. Called once at startup. */
   init(settings = {}) {
-    if (settings.shieldsEnabled !== undefined) {
-      this.enabled = !!settings.shieldsEnabled;
-    }
-    if (settings.shieldsMode) {
-      this.mode = settings.shieldsMode === 'aggressive' ? 'aggressive' : 'standard';
-    }
-    if (settings.stripTrackingParams !== undefined) {
-      this.stripTrackingParams = !!settings.stripTrackingParams;
-    }
-    if (settings.blockCookieBanners !== undefined) {
-      this.blockCookieBanners = !!settings.blockCookieBanners;
-    }
-    if (settings.deAmpEnabled !== undefined) {
-      this.deAmpEnabled = !!settings.deAmpEnabled;
-    }
-    if (settings.blockedScriptsDomains && Array.isArray(settings.blockedScriptsDomains)) {
-      this.scriptBlockDomains = new Set(settings.blockedScriptsDomains.map(d => d.toLowerCase()));
-    }
+    if (Array.isArray(settings.shieldsWhitelist)) this.whitelist = new Set(settings.shieldsWhitelist);
+    if (settings.blockSocialTrackers !== undefined) this.blockSocialTrackers = !!settings.blockSocialTrackers;
+    if (settings.blockCryptoMiners !== undefined) this.blockCryptoMiners = !!settings.blockCryptoMiners;
+    this.updateSettings(settings);
   }
 
   /**
-   * Brave De-AMP Engine: Redirects Google AMP URLs to the canonical publisher URL.
+   * De-AMP: Redirects Google AMP URLs to the canonical publisher URL.
    */
   deAmpUrl(rawUrl) {
     if (!this.enabled || !this.deAmpEnabled || !rawUrl || typeof rawUrl !== 'string') {
@@ -335,10 +326,9 @@ class ShieldsController {
       if (this.customRules && this.customRules.length > 0) {
         for (const rule of this.customRules) {
           if (!rule.enabled) continue;
-          const cleanPattern = (rule.pattern || '').replace(/^\|\|/, '').replace(/\^$/, '');
-          if (url.includes(rule.pattern) || url.includes(cleanPattern) || parsed.hostname.includes(cleanPattern)) {
-            if (rule.action === 'allow') return { blocked: false };
-            return { blocked: true, type: 'custom-rule' };
+          if (this.matchesRule(rule.pattern, url, parsed.hostname)) {
+            if (rule.action === 'allow') return { blocked: false, allowed: true };
+            return { blocked: true, type: 'custom-rule', strict: true };
           }
         }
       }
@@ -347,7 +337,7 @@ class ShieldsController {
       if (this.blockCryptoMiners) {
         for (const miner of this.cryptoMinerDomains) {
           if (parsed.hostname === miner || parsed.hostname.endsWith('.' + miner)) {
-            return { blocked: true, type: 'cryptominer' };
+            return { blocked: true, type: 'cryptominer', strict: true };
           }
         }
       }
@@ -380,7 +370,7 @@ class ShieldsController {
       if (parsed.hostname.includes('youtube.com') || parsed.hostname.includes('googlevideo.com')) {
         for (const pattern of this.youtubeAdPatterns) {
           if (pattern.test(fullUrl)) {
-            return { blocked: true, type: 'ad' };
+            return { blocked: true, type: 'ad', strict: true };
           }
         }
       }
@@ -404,18 +394,41 @@ class ShieldsController {
     }
   }
 
-  shouldBlock(requestUrl, tabId = null, topOrigin = null) {
-    if (!this.enabled) return false;
+  // "||site.com^" and "site.com" match the domain and its subdomains; anything else matches as text
+  matchesRule(pattern, url, hostname) {
+    const rule = String(pattern || '').trim().toLowerCase();
+    const domain = rule.replace(/^\|\|/, '').replace(/\^$/, '');
+    if (!domain) return false;
+    if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return hostname === domain || hostname.endsWith(`.${domain}`);
+    return url.toLowerCase().includes(domain);
+  }
+
+  baseDomain(host) { return baseDomain(host); }
+
+  shouldBlock(requestUrl, tabId = null, topOrigin = null, resourceType = 'other') {
+    return !!this.check(requestUrl, tabId, topOrigin, resourceType);
+  }
+
+  /** The reason to block a request, or null. */
+  check(requestUrl, tabId, topOrigin, resourceType) {
+    if (!this.enabled) return null;
 
     // Check whitelist
     if (topOrigin) {
       try {
         const topHost = new URL(topOrigin).hostname;
-        if (this.isSiteWhitelisted(topHost)) return false;
+        if (this.isSiteWhitelisted(topHost)) return null;
       } catch (e) {}
     }
 
-    const result = this.isUrlBlocked(requestUrl);
+    let result = this.isUrlBlocked(requestUrl);
+    // With the full lists loaded, only the user's own rules and switches come before them
+    if (!result.allowed && !['custom-rule', 'social', 'cryptominer'].includes(result.type)) {
+      const listed = filterLists.match(requestUrl, resourceType, topOrigin || undefined);
+      if (listed) result = listed.blocked ? { ...listed, type: result.type || 'ad', strict: true } : { blocked: false };
+    }
+    // A site's own files are not trackers just because of their name or domain
+    if (result.blocked && !result.strict && topOrigin && baseDomain(hostOf(topOrigin)) === baseDomain(hostOf(requestUrl))) return null;
     if (result.blocked) {
       this.stats.totalBlocked++;
       if (result.type === 'ad') this.stats.adsBlocked++;
@@ -445,10 +458,10 @@ class ShieldsController {
           } catch (e) {}
         }
       }
-      return true;
+      return result;
     }
 
-    return false;
+    return null;
   }
 
   getTabStats(tabId) {
@@ -464,7 +477,6 @@ class ShieldsController {
   }
 
   getStats() {
-    const total = this.stats.totalBlocked || 0;
     return {
       enabled: this.enabled,
       mode: this.mode,
@@ -474,9 +486,6 @@ class ShieldsController {
       blockSocialTrackers: this.blockSocialTrackers,
       blockCryptoMiners: this.blockCryptoMiners,
       blockCnameCloaking: this.blockCnameCloaking,
-      bandwidthSavedMB: parseFloat(((total * 128) / 1024).toFixed(1)),
-      timeSavedSeconds: parseFloat((total * 0.055).toFixed(1)),
-      co2SavedGrams: parseFloat((total * 0.025).toFixed(2)),
       customRulesCount: (this.customRules || []).length,
       ...this.stats,
       whitelistedCount: this.whitelist.size,
@@ -505,12 +514,14 @@ class ShieldsController {
 
   toggleSocialTrackers(enable) {
     this.blockSocialTrackers = typeof enable === 'boolean' ? enable : !this.blockSocialTrackers;
+    storageManager.saveSettings({ blockSocialTrackers: this.blockSocialTrackers });
     this.decisionCache.clear();
     return this.blockSocialTrackers;
   }
 
   toggleCryptoMiners(enable) {
     this.blockCryptoMiners = typeof enable === 'boolean' ? enable : !this.blockCryptoMiners;
+    storageManager.saveSettings({ blockCryptoMiners: this.blockCryptoMiners });
     this.decisionCache.clear();
     return this.blockCryptoMiners;
   }
@@ -519,6 +530,7 @@ class ShieldsController {
     this.enabled = typeof enabled === 'boolean' ? enabled : !this.enabled;
     this.decisionCache.clear();
     storageManager.saveSettings({ shieldsEnabled: this.enabled });
+    this.applyListeners();
     return this.enabled;
   }
 
@@ -527,6 +539,7 @@ class ShieldsController {
     this.shieldLevel = this.mode;
     this.decisionCache.clear();
     storageManager.saveSettings({ shieldsMode: this.mode });
+    this.applyListeners();
     return this.mode;
   }
 
@@ -538,10 +551,15 @@ class ShieldsController {
     if (!updates || typeof updates !== 'object') return;
     if (updates.shieldsEnabled !== undefined) this.enabled = !!updates.shieldsEnabled;
     if (updates.shieldsMode) this.mode = updates.shieldsMode === 'aggressive' ? 'aggressive' : 'standard';
-    if (updates.stripTrackingParams !== undefined) this.stripTrackingParams = !!updates.stripTrackingParams;
-    if (updates.antiFingerprinting !== undefined) this.antiFingerprinting = !!updates.antiFingerprinting;
-    if (updates.deAmpEnabled !== undefined) this.deAmpEnabled = !!updates.deAmpEnabled;
-    if (updates.blockCookieBanners !== undefined) this.blockCookieBanners = !!updates.blockCookieBanners;
+    for (const key of ['stripTrackingParams', 'antiFingerprinting', 'deAmpEnabled', 'blockCookieBanners', 'httpsUpgrades', 'httpsOnly', 'youtubeAdSkip', 'doNotTrack']) {
+      if (updates[key] !== undefined) this[key] = !!updates[key];
+    }
+    if (Array.isArray(updates.blockedScriptsDomains)) {
+      this.scriptBlockDomains = new Set(updates.blockedScriptsDomains.map(d => String(d).toLowerCase()));
+    }
+    this._cachedCosmeticCss = null;
+    this._cachedScriptlet = null;
+    this.applyListeners();
     this.decisionCache.clear();
   }
 
@@ -553,7 +571,7 @@ class ShieldsController {
     } else {
       this.whitelist.delete(cleanDomain);
     }
-    this.decisionCache.clear();
+    storageManager.saveSettings({ shieldsWhitelist: [...this.whitelist] });
     return this.whitelist.has(cleanDomain);
   }
 
@@ -564,7 +582,7 @@ class ShieldsController {
   }
 
   /**
-   * Injects Brave-grade Cosmetic Filtering & Whitespace Collapse Stylesheet + Cookie Consent Notice Blocker
+   * CSS that hides ad slots and, when enabled, cookie banners
    */
   getCosmeticCss() {
     if (this._cachedCosmeticCss) return this._cachedCosmeticCss;
@@ -580,33 +598,22 @@ class ShieldsController {
       [data-ad-slot],
       [data-ad-client],
       [data-ad-zone],
-      [data-ad-name],
-      [data-ad-id],
       .adsbygoogle,
-      .ad,
-      .ads,
       .advertisement,
       .ad-banner,
       .ad-slot,
       .ad-container,
       .ad-wrapper,
-      .ad-box,
       .ad-unit,
       .ad-placement,
-      .ad-holder,
-      .ad-card,
       .ad_wrapper,
       .ad_container,
-      .sponsored-content,
-      .sponsored-post,
       .sponsored-link,
       .taboola-ad,
       .outbrain-ad,
       .revcontent-ad,
       .mgid-ad,
       .zergnet-widget,
-      [class*="sponsored_"],
-      [id*="sponsored_"],
       [class*="floating-ad"],
       [class*="sticky-ad"],
       [id*="bottom-sticky-ad"],
@@ -651,7 +658,6 @@ class ShieldsController {
       ytd-rich-section-renderer:has(ytd-ad-slot-renderer),
       ytd-rich-section-renderer:has(ytd-statement-banner-renderer),
       ytd-rich-section-renderer:has(ytd-in-feed-ad-layout-renderer),
-      ytd-compact-video-renderer:has(.badge-shape-wiz--thumbnail-badge),
       ytd-compact-video-renderer:has(span[aria-label*="Sponsored"]),
       [target-id="engagement-panel-ads"],
       .ytd-ad-slot-renderer,
@@ -665,10 +671,7 @@ class ShieldsController {
       #taboola-right-rail-thumbnails,
       .trc_rbox_container,
       .OUTBRAIN,
-      .rc-container,
-      .mgbox,
-      /* Cookie Consent Notices (Fanboy's Annoyance / Easylist Cookie) */
-      #onetrust-consent-sdk,
+      ${this.blockCookieBanners ? `#onetrust-consent-sdk,
       #onetrust-banner-sdk,
       .ot-floating-button,
       .osano-cm-window,
@@ -694,7 +697,7 @@ class ShieldsController {
       .evidon-banner,
       .termly-styles,
       #CybotCookiebotDialog,
-      #CybotCookiebotDialogBodyUnderlay {
+      #CybotCookiebotDialogBodyUnderlay` : '.aether-none'} {
         display: none !important;
         visibility: hidden !important;
         height: 0 !important;
@@ -709,11 +712,6 @@ class ShieldsController {
         overflow: hidden !important;
       }
 
-      /* YouTube True-Color Fidelity & High-DPI 4K Video Sharpness */
-      video.html5-main-video {
-        image-rendering: high-quality !important;
-        color-interpolation: sRGB !important;
-      }
     `;
 
     return this._cachedCosmeticCss;
@@ -725,7 +723,7 @@ class ShieldsController {
    * 2. Anti-Adblock Defusers (stubs window.adsbygoogle, window.ga, window.gtag, window.googletag, window.pbjs)
    * 3. Cookie Consent Scroll-Lock Restorer & Auto-Agree
    * 4. Pop-under & Unsolicited Redirect Blocker
-   * 5. Brave Farbling: Micro-noise for Canvas, AudioContext, WebGL & Hardware profiling
+   * 5. Micro-noise for Canvas, AudioContext, WebGL & Hardware profiling
    * 6. Dynamic Ad MutationObserver for Single Page Applications
    */
   getInPageScriptlet() {
@@ -799,26 +797,24 @@ class ShieldsController {
             window.adsbygoogle.push = function() { return 0; };
           }
 
-          // 2. Cookie Banner Scroll Restorer & Auto-Agree
+          // 2. Hidden cookie banners: press "reject" where there is one, and give scrolling back.
+          // Only on pages that really have a consent banner, so normal dialogs keep working.
           const unlockScroll = () => {
             try {
-              if (document.body && (document.body.style.overflow === 'hidden' || document.body.style.position === 'fixed')) {
-                document.body.style.overflow = 'auto';
-                document.body.style.position = 'static';
+              if (!document.querySelector('#onetrust-consent-sdk, #CybotCookiebotDialog, #didomi-host, #usercentrics-root, .qc-cmp2-container, .cky-consent-container, .cc-window, .osano-cm-window, .iubenda-cs-banner')) return;
+              for (const el of [document.body, document.documentElement]) {
+                if (!el) continue;
+                if (getComputedStyle(el).overflowY === 'hidden') el.style.setProperty('overflow', 'auto', 'important');
+                if (el.style.position === 'fixed') el.style.position = 'static';
               }
-              if (document.documentElement && document.documentElement.style.overflow === 'hidden') {
-                document.documentElement.style.overflow = 'auto';
-              }
-              // Auto-dismiss CMP buttons if present
-              const acceptBtn = document.querySelector('#onetrust-accept-btn-handler, .cookieyes-button-accept, #accept-all-cookies, .cc-allow, .cc-btn.cc-dismiss');
-              if (acceptBtn) acceptBtn.click();
+              const reject = document.querySelector('#onetrust-reject-all-handler, #CybotCookiebotDialogBodyButtonDecline, .cky-btn-reject, .cc-deny, .osano-cm-denyAll, .iubenda-cs-reject-btn, #didomi-notice-disagree-button');
+              if (reject) reject.click();
             } catch (e) {}
           };
-          setTimeout(unlockScroll, 400);
-          setTimeout(unlockScroll, 1200);
+          if (${this.blockCookieBanners}) for (const ms of [800, 2000, 4000]) setTimeout(unlockScroll, ms);
 
           // 3. YouTube Ad-Skipper & Video Fast-Forward Engine v2.0 (Brave-Grade)
-          if (location.hostname.includes('youtube.com')) {
+          if (${this.youtubeAdSkip} && /(^|\\.)youtube\\.com$/.test(location.hostname)) {
             // Neutralize ad queues from player response by resetting arrays (never delete to avoid undefined TypeErrors)
             const neutralizePlayerAds = (obj) => {
               if (!obj || typeof obj !== 'object') return;
@@ -885,103 +881,22 @@ class ShieldsController {
                   if (video && video.paused) video.play();
                 }
 
-                // 2. Remove sidebar and in-feed sponsored ads (strictly outside video player)
-                const adSelectors = [
-                  'ytd-ad-slot-renderer',
-                  'ytd-in-feed-ad-layout-renderer',
-                  'ytd-banner-promo-renderer',
-                  'ytd-statement-banner-renderer',
-                  'ytd-promoted-sparkles-web-renderer',
-                  'ytd-promoted-video-renderer',
-                  'ytd-compact-promoted-video-renderer',
-                  'ytd-companion-slot-renderer',
-                  'ytd-companion-ad-renderer',
-                  'ytd-action-companion-ad-renderer',
-                  'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
-                  'ytd-video-masthead-ad-v3-renderer',
-                  'ytd-primetime-promo-renderer',
-                  'ytd-mealbar-promo-renderer',
-                  'ytd-brand-video-singleton-renderer',
-                  'ytd-merch-shelf-renderer',
-                  'ytd-display-ad-renderer',
-                  '#masthead-ad',
-                  '#merchandise-shelf',
-                  'div#secondary ytd-ad-slot-renderer',
-                  'div#secondary ytd-in-feed-ad-layout-renderer',
-                  'div#secondary ytd-companion-slot-renderer',
-                  'div#secondary ytd-promoted-sparkles-web-renderer',
-                  'ytd-watch-next-secondary-results-renderer ytd-ad-slot-renderer',
-                  'ytd-watch-next-secondary-results-renderer ytd-in-feed-ad-layout-renderer',
-                  'ytd-watch-next-secondary-results-renderer ytd-companion-slot-renderer',
-                  'ytd-watch-next-secondary-results-renderer ytd-promoted-sparkles-web-renderer'
-                ];
-
-                const adElements = document.querySelectorAll(adSelectors.join(','));
-                for (let i = 0; i < adElements.length; i++) {
-                  adElements[i].remove();
-                }
-
-                // Remove sponsored badge cards in recommended list
-                const badges = document.querySelectorAll('.badge-shape-wiz--thumbnail-badge, ytd-badge-supported-renderer');
-                for (let i = 0; i < badges.length; i++) {
-                  const txt = (badges[i].textContent || '').trim().toLowerCase();
-                  if (txt.includes('sponsored') || txt.includes('promoted')) {
-                    const card = badges[i].closest('ytd-compact-video-renderer, ytd-rich-item-renderer, ytd-video-renderer, ytd-item-section-renderer');
-                    if (card) card.remove();
-                  }
-                }
-
-                // Strip progress bar mid-roll markers safely
-                document.querySelectorAll('.ytp-ad-progress-list, .ytp-ad-marker').forEach(el => el.remove());
               } catch (e) {}
             };
-
-            // Auto 4K (2160p) & Max Resolution Enforcer (Bypass low-res Auto defaults)
-            const enforce4kQuality = () => {
-              try {
-                const player = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
-                if (player && typeof player.getAvailableQualityLevels === 'function') {
-                  const levels = player.getAvailableQualityLevels();
-                  if (levels && levels.length > 0) {
-                    const topQuality = levels[0]; // Ordered highest to lowest (e.g. 'hd2160', 'hd1440', 'hd1080')
-                    const current = typeof player.getPlaybackQuality === 'function' ? player.getPlaybackQuality() : null;
-                    if (current !== topQuality && current !== 'highres') {
-                      if (typeof player.setPlaybackQualityRange === 'function') {
-                        player.setPlaybackQualityRange(topQuality, topQuality);
-                      }
-                      if (typeof player.setPlaybackQuality === 'function') {
-                        player.setPlaybackQuality(topQuality);
-                      }
-                    }
-                  }
-                }
-              } catch (e) {}
-            };
-
-            // Pre-seed YouTube localStorage for permanent 4K preference
-            try {
-              localStorage.setItem('yt-player-quality', JSON.stringify({
-                data: 'highres',
-                expiration: Date.now() + 315360000000,
-                creation: Date.now()
-              }));
-            } catch (e) {}
 
             const hookVideoEvents = () => {
               const video = document.querySelector('video');
               if (video && !video.__aether_hooked) {
                 video.__aether_hooked = true;
                 video.addEventListener('timeupdate', purgeYouTubeAds);
-                video.addEventListener('playing', () => { purgeYouTubeAds(); enforce4kQuality(); });
-                video.addEventListener('play', () => { purgeYouTubeAds(); enforce4kQuality(); });
-                video.addEventListener('loadedmetadata', enforce4kQuality);
+                video.addEventListener('playing', purgeYouTubeAds);
+                video.addEventListener('play', purgeYouTubeAds);
                 video.addEventListener('seeking', purgeYouTubeAds);
               }
             };
 
             const skipYouTubeAds = () => {
               purgeYouTubeAds();
-              enforce4kQuality();
               hookVideoEvents();
             };
 
@@ -989,7 +904,7 @@ class ShieldsController {
             window.addEventListener('yt-navigate-finish', skipYouTubeAds);
             window.addEventListener('spfdone', skipYouTubeAds);
             window.addEventListener('popstate', skipYouTubeAds);
-            setInterval(skipYouTubeAds, 50);
+            setInterval(() => { if (!document.hidden) skipYouTubeAds(); }, 300);
           }
 
           // 4. Pop-under & Click-Hijack Defusers
@@ -1005,33 +920,8 @@ class ShieldsController {
             return originalOpen.apply(this, arguments);
           };
 
-          // 5. Dynamic Ad Mutation Observer for SPAs
-          const removeAdElements = (root) => {
-            if (!root || !root.querySelectorAll) return;
-            const selectors = 'ins.adsbygoogle, [id^="google_ads"], .ad-slot, .ad-container, [data-ad-unit], ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, ytd-promoted-sparkles-web-renderer, ytd-companion-slot-renderer, shreddit-post[is-promoted], div[data-promoted="true"]';
-            root.querySelectorAll(selectors).forEach(el => {
-              try { el.remove(); } catch (e) {
-                el.style.display = 'none';
-                el.style.height = '0px';
-              }
-            });
-          };
-
-          let mutationRaf = null;
-          const observer = new MutationObserver((mutations) => {
-            if (mutationRaf) return;
-            mutationRaf = requestAnimationFrame(() => {
-              mutationRaf = null;
-              for (const mutation of mutations) {
-                for (const node of mutation.addedNodes) {
-                  if (node.nodeType === 1) removeAdElements(node);
-                }
-              }
-            });
-          });
-          observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
-
-          // 6. Brave Farbling: Canvas, AudioContext & WebGL Anti-Fingerprinting Protection
+          // 6. Canvas, AudioContext & WebGL Anti-Fingerprinting Protection
+          if (!${this.antiFingerprinting}) return;
           const sessionNoise = (Math.random() * 0.0001) - 0.00005;
 
           // 6a. Canvas Farbling
@@ -1139,145 +1029,88 @@ class ShieldsController {
     return this.getInPageScriptlet();
   }
 
-  attachToSession(sessionInstance) {
-    if (!sessionInstance || !sessionInstance.webRequest) return;
+  attachToSession(ses) {
+    if (!ses || !ses.webRequest || this.sessions.has(ses)) return;
+    this.sessions.add(ses);
 
-    // WebRTC Local IP Leak Protection
-    try {
-      if (typeof sessionInstance.setWebRTCIPHandlingPolicy === 'function') {
-        sessionInstance.setWebRTCIPHandlingPolicy('default_public_interface_only');
-      }
-    } catch (e) {}
+    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
+      let answer = {};
+      try {
+        answer = filterLists.dangerHost(details.url) ? { cancel: true } : (this.enabled ? this.decide(details) : {});
+      } catch (e) {} // a filter error must never stop a page from loading
+      callback(answer);
+    });
+    this.applyListeners();
+  }
 
-    // 1. High-Performance onBeforeRequest: Block ad & tracking requests + HTTPS Upgrades + Brave De-AMP + Tracking Query Stripping
-    sessionInstance.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
-      if (!this.enabled) {
-        return callback({ cancel: false });
-      }
+  detachFromSession(ses) {
+    this.sessions.delete(ses);
+  }
 
-      const url = details.url;
+  decide(details) {
+    const { url, resourceType } = details;
+    const isPage = resourceType === 'mainFrame';
+    const wc = details.webContents;
+    const top = isPage ? url : ((wc && !wc.isDestroyed() && wc.getURL()) || details.referrer);
+    if (top && this.whitelist.size && this.isSiteWhitelisted(hostOf(top))) return {};
 
-      // Fast-path: Skip internal, data, blob, file, or chrome URLs
-      const firstChar = url.charCodeAt(0);
-      if (firstChar === 100 /* 'd' (data:) */ || firstChar === 97 /* 'a' (aether:) */ ||
-          firstChar === 98 /* 'b' (blob:) */ || firstChar === 102 /* 'f' (file:) */ ||
-          firstChar === 99 /* 'c' (chrome:) */) {
-        return callback({ cancel: false });
-      }
-
-      // AETHER Secure VPN Threat Protection & Routing
-      if (vpnController) {
-        if (vpnController.threatProtectionEnabled && vpnController.isThreatBlocked(url)) {
-          return callback({ cancel: true });
-        }
-        if (vpnController.status === 'connected' && vpnController.shouldRouteViaVpn(url)) {
-          vpnController.recordEncryptedTraffic(url);
-        }
-      }
-
-      // Brave De-AMP: Fast substring check before full parse
+    if (isPage && (details.method || 'GET') === 'GET') {
       if (this.deAmpEnabled && (url.includes('/amp/') || url.includes('.ampproject.org'))) {
-        const deAmped = this.deAmpUrl(url);
-        if (deAmped !== url) {
-          return callback({ redirectURL: deAmped });
+        const direct = this.deAmpUrl(url);
+        if (direct !== url) return { redirectURL: direct };
+      }
+      if (url.startsWith('http://') && (this.httpsUpgrades || this.httpsOnly)) {
+        const { hostname, port } = new URL(url);
+        if (!isLocalHost(hostname) && !port && !this.httpAllowed.has(hostname)) {
+          this.stats.httpsUpgrades++;
+          this.upgradedHosts.add(hostname);
+          return { redirectURL: `https://${url.slice(7)}` };
         }
       }
-
-      // HTTPS Upgrade (Rewrite insecure HTTP to HTTPS where appropriate, except for localhost/private IPs)
-      if (url.charCodeAt(4) === 58 /* 'http:' */) {
-        try {
-          const parsed = new URL(url);
-          const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' ||
-            parsed.hostname.startsWith('192.168.') || parsed.hostname.startsWith('10.');
-          if (!isLocal) {
-            this.stats.httpsUpgrades++;
-            const upgradedUrl = 'https://' + url.slice(7);
-            return callback({ redirectURL: upgradedUrl });
-          }
-        } catch (e) {}
+      if (this.stripTrackingParams && url.includes('?')) {
+        const clean = this.cleanTrackingUrl(url);
+        if (clean !== url) return { redirectURL: clean };
       }
+    }
+    // The page itself is never blocked: the user asked for it
+    if (isPage) return {};
+    const hit = this.check(url, details.webContentsId ? `wc_${details.webContentsId}` : null, top, resourceType);
+    if (!hit) return {};
+    return hit.redirect ? { redirectURL: hit.redirect } : { cancel: true }; // a harmless stand-in keeps some pages working
+  }
 
-      // Strip Tracking Query Parameters (Brave URL Tracking Protection)
-      if (this.stripTrackingParams && (url.includes('utm_') || url.includes('fbclid') || url.includes('gclid') || url.includes('msclkid') || url.includes('_ga'))) {
-        const cleaned = this.cleanTrackingUrl(url);
-        if (cleaned !== url) {
-          return callback({ redirectURL: cleaned });
+  /** After an upgraded page fails over HTTPS: true if it should be tried over HTTP. */
+  retryWithHttp(url, errorCode) {
+    if (this.httpsOnly || !url.startsWith('https://')) return false;
+    const connectionFailed = [-100, -101, -102, -107, -113, -118, -7, -324].includes(errorCode);
+    const host = hostOf(url);
+    if (!connectionFailed || !host || !this.upgradedHosts.has(host) || this.httpAllowed.has(host)) return false;
+    this.httpAllowed.add(host);
+    return true;
+  }
+
+  // Every listener slows each request a little, so only add the ones in use
+  applyListeners() {
+    const strict = this.enabled && this.mode === 'aggressive';
+    const scripts = this.scriptBlockDomains.size > 0;
+    for (const ses of this.sessions) {
+      ses.webRequest.onBeforeSendHeaders(this.enabled && this.doNotTrack ? (details, callback) => {
+        callback({ requestHeaders: { ...details.requestHeaders, 'Sec-GPC': '1', DNT: '1' } });
+      } : null);
+
+      ses.webRequest.onHeadersReceived(strict || scripts ? (details, callback) => {
+        const headers = details.responseHeaders || {};
+        const wc = details.webContents;
+        const top = details.resourceType === 'mainFrame' ? details.url : (wc && !wc.isDestroyed() && wc.getURL()) || details.referrer;
+        if (scripts && details.resourceType === 'mainFrame' && this.scriptBlockDomains.has(hostOf(details.url))) {
+          headers['Content-Security-Policy'] = [...(headers['Content-Security-Policy'] || []), "script-src 'none'"];
         }
-      }
-
-      // Check Shield filter using sub-microsecond decision cache
-      const tabId = details.webContentsId ? `wc_${details.webContentsId}` : null;
-      const isBlocked = this.shouldBlock(url, tabId, details.referrer);
-
-      if (isBlocked) {
-        return callback({ cancel: true });
-      }
-
-      callback({ cancel: false });
-    });
-
-    // 2. Anti-Fingerprinting, Cross-Origin Referrer Trimming & Privacy Header Injection
-    sessionInstance.webRequest.onBeforeSendHeaders((details, callback) => {
-      const headers = { ...details.requestHeaders };
-
-      if (this.enabled) {
-        // Enforce Global Privacy Control (GPC) and Do Not Track (DNT)
-        headers['Sec-GPC'] = '1';
-        headers['DNT'] = '1';
-
-        // Strip invasive Google-specific tracking headers
-        delete headers['X-Client-Data'];
-        delete headers['X-Chrome-UMA-Enabled'];
-
-        // Brave Cross-Origin Referrer Trimming:
-        // When navigating cross-origin, truncate Referer to origin only
-        if (details.referrer && details.url) {
-          try {
-            const refUrl = new URL(details.referrer);
-            const targetUrl = new URL(details.url);
-            if (refUrl.origin !== targetUrl.origin) {
-              headers['Referer'] = refUrl.origin + '/';
-            }
-          } catch (e) {}
+        if (strict && top && !this.isSiteWhitelisted(hostOf(top)) && baseDomain(hostOf(top)) !== baseDomain(hostOf(details.url))) {
+          for (const name of Object.keys(headers)) if (name.toLowerCase() === 'set-cookie') delete headers[name];
         }
-      }
-
-      // AETHER Secure VPN Header Camouflage & Virtual IP Injection
-      if (vpnController && vpnController.status === 'connected' && vpnController.shouldRouteViaVpn(details.url)) {
-        const vip = vpnController.virtualIp || '104.244.42.114';
-        headers['X-Forwarded-For'] = vpnController.secondaryVirtualIp ? `${vip}, ${vpnController.secondaryVirtualIp}` : vip;
-        headers['Client-IP'] = vip;
-        headers['X-Real-IP'] = vip;
-        headers['CF-Connecting-IP'] = vip;
-
-        if (vpnController.obfuscationEnabled) {
-          headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-          headers['Sec-CH-UA'] = '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"';
-          headers['Sec-CH-UA-Mobile'] = '?0';
-          headers['Sec-CH-UA-Platform'] = '"Windows"';
-        }
-      }
-
-      callback({ requestHeaders: headers });
-    });
-
-    // 3. Strict Cross-Origin Cookie Isolation & Third-Party Tracker Partitioning (Aggressive Mode)
-    sessionInstance.webRequest.onHeadersReceived((details, callback) => {
-      const responseHeaders = { ...details.responseHeaders };
-      if (this.enabled && this.mode === 'aggressive') {
-        if (details.referrer && details.url) {
-          try {
-            const refOrigin = new URL(details.referrer).origin;
-            const resOrigin = new URL(details.url).origin;
-            if (refOrigin !== resOrigin) {
-              delete responseHeaders['set-cookie'];
-              delete responseHeaders['Set-Cookie'];
-            }
-          } catch (e) {}
-        }
-      }
-      callback({ responseHeaders });
-    });
+        callback({ responseHeaders: headers });
+      } : null);
+    }
   }
 }
 

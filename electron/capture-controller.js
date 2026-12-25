@@ -13,14 +13,13 @@ class CaptureController {
 
     try {
       const image = await webContents.capturePage();
-      const pngBuffer = image.toPNG();
-      const dataUrl = image.toDataURL();
+      // JPEG is several times faster to make than PNG, and popovers wait for this
+      const dataUrl = `data:image/jpeg;base64,${image.toJPEG(90).toString('base64')}`;
 
       return {
         success: true,
         dataUrl,
-        size: image.getSize(),
-        buffer: pngBuffer
+        size: image.getSize()
       };
     } catch (err) {
       return { success: false, error: err.message };

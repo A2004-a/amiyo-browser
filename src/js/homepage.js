@@ -44,16 +44,8 @@ const Homepage = {
     const activeWallpaper = this.getWallpaper();
     const hasBg = Boolean(activeWallpaper);
 
-    const engineMap = {
-      google: { name: 'Google', icon: '🌐' },
-      duckduckgo: { name: 'DuckDuckGo', icon: '🦆' },
-      bing: { name: 'Bing', icon: '🔷' },
-      yahoo: { name: 'Yahoo', icon: '🟣' },
-      ecosia: { name: 'Ecosia', icon: '🌿' },
-      yandex: { name: 'Yandex', icon: '🔴' }
-    };
-    const currentEngineKey = (State.settings && State.settings.searchEngine) ? State.settings.searchEngine.toLowerCase() : 'google';
-    const currentEngine = engineMap[currentEngineKey] || engineMap.google;
+    const currentEngine = { ...SearchEngines.current(State.settings) };
+    currentEngine.icon = SearchEngines.badge(currentEngine);
 
     container.innerHTML = `
       <div class="chrome-ntp ${hasBg ? 'has-custom-wallpaper' : ''}" style="${hasBg ? `background-image: url('${activeWallpaper}');` : ''}">
@@ -272,15 +264,6 @@ const Homepage = {
           if (val) {
             suggestionsEl?.classList.add('hidden');
             let targetUrl = val;
-            if (targetUrl.includes('search?q=') || targetUrl.includes('duckduckgo.com/?q=') || targetUrl.includes('search?p=')) {
-              try {
-                const u = new URL(targetUrl);
-                const qParam = u.searchParams.get('q') || u.searchParams.get('p') || u.searchParams.get('text');
-                if (qParam && typeof Omnibox !== 'undefined' && Omnibox.isDirectUrl && Omnibox.isDirectUrl(qParam)) {
-                  targetUrl = qParam;
-                }
-              } catch (err) {}
-            }
             IpcClient.navigateTab(State.activeTabId || '', targetUrl);
           }
         }
@@ -307,15 +290,6 @@ const Homepage = {
                 let url = row.dataset.url;
                 suggestionsEl?.classList.add('hidden');
                 if (url) {
-                  if (url.includes('search?q=') || url.includes('duckduckgo.com/?q=') || url.includes('search?p=')) {
-                    try {
-                      const u = new URL(url);
-                      const qParam = u.searchParams.get('q') || u.searchParams.get('p') || u.searchParams.get('text');
-                      if (qParam && typeof Omnibox !== 'undefined' && Omnibox.isDirectUrl && Omnibox.isDirectUrl(qParam)) {
-                        url = qParam;
-                      }
-                    } catch (err) {}
-                  }
                   IpcClient.navigateTab(State.activeTabId || '', url);
                 }
               });
@@ -614,11 +588,7 @@ const Homepage = {
         <div>
           <h4 style="margin:0 0 8px;font-size:14px;color:var(--text-primary);">Default Search Engine</h4>
           <select id="customize-search-select" class="settings-select" style="width:100%;padding:10px 12px;border-radius:8px;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border-subtle);font-size:14px;cursor:pointer;">
-            <option value="google" ${(!currentEngine || currentEngine === 'google') ? 'selected' : ''}>🌐 Google (Default)</option>
-            <option value="duckduckgo" ${currentEngine === 'duckduckgo' ? 'selected' : ''}>🦆 DuckDuckGo (Privacy & Anti-Tracking)</option>
-            <option value="bing" ${currentEngine === 'bing' ? 'selected' : ''}>🔷 Bing (Microsoft)</option>
-            <option value="yahoo" ${currentEngine === 'yahoo' ? 'selected' : ''}>🟣 Yahoo</option>
-            <option value="ecosia" ${currentEngine === 'ecosia' ? 'selected' : ''}>🌿 Ecosia (Eco)</option>
+            ${SearchEngines.optionsHtml(currentEngine)}
           </select>
         </div>
       </div>
@@ -754,16 +724,8 @@ const Homepage = {
   },
 
   updateSearchPlaceholder(engine) {
-    const engineMap = {
-      google: { name: 'Google', icon: '🌐' },
-      duckduckgo: { name: 'DuckDuckGo', icon: '🦆' },
-      bing: { name: 'Bing', icon: '🔷' },
-      yahoo: { name: 'Yahoo', icon: '🟣' },
-      ecosia: { name: 'Ecosia', icon: '🌿' },
-      yandex: { name: 'Yandex', icon: '🔴' }
-    };
-    const key = (engine || 'google').toLowerCase();
-    const item = engineMap[key] || engineMap.google;
+    const item = { ...SearchEngines.current({ ...State.settings, searchEngine: engine || State.settings?.searchEngine }) };
+    item.icon = SearchEngines.badge(item);
     const input = document.getElementById('newtab-search-input');
     if (input) {
       input.placeholder = `Search with ${item.name} or type a URL`;
@@ -901,16 +863,8 @@ const Homepage = {
   },
 
   renderIncognito(container) {
-    const engineMap = {
-      google: { name: 'Google', icon: '🌐' },
-      duckduckgo: { name: 'DuckDuckGo', icon: '🦆' },
-      bing: { name: 'Bing', icon: '🔷' },
-      yahoo: { name: 'Yahoo', icon: '🟣' },
-      ecosia: { name: 'Ecosia', icon: '🌿' },
-      yandex: { name: 'Yandex', icon: '🔴' }
-    };
-    const currentEngineKey = (typeof State !== 'undefined' && State.settings && State.settings.searchEngine) ? State.settings.searchEngine.toLowerCase() : 'duckduckgo';
-    const currentEngine = engineMap[currentEngineKey] || engineMap.duckduckgo;
+    const currentEngine = { ...SearchEngines.current(State.settings) };
+    currentEngine.icon = SearchEngines.badge(currentEngine);
 
     container.innerHTML = `
       <div class="chrome-ntp incognito-ntp" style="background:#0b0d13;color:#e2e8f0;padding:40px 24px;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;">
@@ -982,7 +936,7 @@ const Homepage = {
         const input = container.querySelector('#incognito-search-input');
         const val = input ? input.value.trim() : '';
         if (val) {
-          Omnibox.navigate(val);
+          IpcClient.navigateTab(State.activeTabId || '', val);
         }
       });
     }

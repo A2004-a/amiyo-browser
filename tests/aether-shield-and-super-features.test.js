@@ -36,14 +36,14 @@ function run() {
   assert.strictEqual(twCheck.blocked, true, 'Twitter widget script should be blocked');
 
   const gCheck = shieldsController.isUrlBlocked('https://accounts.google.com/gsi/client');
-  assert.strictEqual(gCheck.blocked, true, 'Google One Tap tracking client should be blocked');
+  assert.strictEqual(gCheck.blocked, false, 'Blocking this script breaks "Sign in with Google"');
 
   const liCheck = shieldsController.isUrlBlocked('https://snap.licdn.com/li.lms-analytics/insight.min.js');
   assert.strictEqual(liCheck.blocked, true, 'LinkedIn Insight analytics should be blocked');
 
   const ttCheck = shieldsController.isUrlBlocked('https://analytics.tiktok.com/i18n/pixel/events.js');
   assert.strictEqual(ttCheck.blocked, true, 'TikTok pixel tracking script should be blocked');
-  console.log('    ✔ Pervasive social widgets (FB, Twitter/X, Google OneTap, TikTok, LinkedIn) blocked');
+  console.log('    ✔ Pervasive social widgets (FB, Twitter/X, TikTok, LinkedIn) blocked');
 
   // ==========================================
   // [3/22] Cryptojacking & Web Miner Shield
@@ -74,7 +74,8 @@ function run() {
     }
   };
   shieldsController.attachToSession(mockSession);
-  assert.strictEqual(configuredPolicy, 'default_public_interface_only', 'WebRTC IP handling policy must be default_public_interface_only');
+  // The policy belongs to webContents, not to the session. tests/live-app.js reads it back from a real page.
+  assert.strictEqual(configuredPolicy, null);
   console.log('    ✔ WebRTC local / VPN IP leak prevention enforced');
 
   // ==========================================
@@ -129,17 +130,15 @@ function run() {
   console.log('    ✔ Sec-GPC: 1 and DNT: 1 automatically appended to outgoing requests');
 
   // ==========================================
-  // [9/22] Real-Time Carbon (CO2) & Bandwidth Saved Calculation
+  // [9/22] Blocked request counts
   // ==========================================
-  console.log('  [9/22] Testing Carbon & Bandwidth Saved Calculation...');
+  console.log('  [9/22] Testing blocked request counts...');
   shieldsController.stats.totalBlocked = 250;
   const stats = shieldsController.getStats();
-  assert(typeof stats.bandwidthSavedMB === 'number', 'bandwidthSavedMB must be a number');
-  assert(stats.bandwidthSavedMB > 0, 'bandwidthSavedMB must be greater than 0 for blocked requests');
-  assert(typeof stats.co2SavedGrams === 'number', 'co2SavedGrams must be a number');
-  assert(stats.co2SavedGrams > 0, 'co2SavedGrams must be greater than 0');
-  assert(typeof stats.timeSavedSeconds === 'number', 'timeSavedSeconds must be a number');
-  console.log(`    ✔ Carbon (${stats.co2SavedGrams}g CO2) and Bandwidth (${stats.bandwidthSavedMB}MB) saved computed accurately`);
+  assert.strictEqual(stats.totalBlocked, 250);
+  // Bandwidth, time and CO2 figures were guesses, so they are no longer reported
+  for (const key of ['bandwidthSavedMB', 'timeSavedSeconds', 'co2SavedGrams']) assert(!(key in stats), `${key} is an invented number`);
+  console.log('    ✔ Only counted figures are reported');
 
   // ==========================================
   // [10/22] Custom AdBlock Plus / EasyList Rule Support
