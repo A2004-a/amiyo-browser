@@ -151,6 +151,7 @@
         }
       ],
       "category": "Network;WebBrowser;",
+      "maintainer": "AETHER Browser <A2004-a@users.noreply.github.com>",
       "artifactName": "AETHER-Browser-${version}-linux-${arch}.${ext}"
     },
     "files": [

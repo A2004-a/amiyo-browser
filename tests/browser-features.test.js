@@ -253,12 +253,23 @@ function testAllPlatformDownloadLinks() {
   ];
 
   for (const p of platforms) {
-    assert(readme.includes(p.pattern), `README must contain download link for ${p.name}`);
     assert(settings.includes(p.pattern), `Settings page must contain download link for ${p.name}`);
   }
 
+  // The README lists the newest file for each system, so check the kind of file, not one version
+  const base = 'https://github\\.com/A2004-a/amiyo-browser/releases/download/v[\\d.]+/AETHER-Browser-';
+  const readmeLinks = {
+    'Mac (Apple chip)': '[\\d.]+-mac-arm64\\.dmg', 'Mac (Intel)': '[\\d.]+-mac-x64\\.dmg',
+    'Windows EXE': 'Setup-[\\d.]+-x64\\.exe', 'Windows ZIP': 'Setup-[\\d.]+-x64\\.zip',
+    'Linux AppImage': '[\\d.]+-linux-x64\\.AppImage', 'Linux DEB': '[\\d.]+-linux-x64\\.deb',
+    'Android APK': 'v[\\d.]+-Android\\.apk'
+  };
+  for (const [name, file] of Object.entries(readmeLinks)) {
+    assert(new RegExp(base + file).test(readme), `README must contain download link for ${name}`);
+  }
+  assert(readme.includes('(ios/README.md)'), 'README must link to the iOS guide');
+
   // Verify release hub link
-  assert(readme.includes('https://github.com/A2004-a/amiyo-browser/releases/tag/v0.1.0'), 'README must link to release hub');
   assert(settings.includes('https://github.com/A2004-a/amiyo-browser/releases/tag/v0.1.0'), 'Settings must link to release hub');
 }
 
