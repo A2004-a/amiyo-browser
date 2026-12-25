@@ -5,8 +5,8 @@ Thank you for your interest in contributing to AETHER Browser!
 ## Development Setup
 
 1. **Prerequisites**:
-   - Node.js (version 18 or newer)
-   - npm (version 9 or newer)
+   - Node.js (version 22.12 or newer)
+   - npm (included with Node.js)
 
 2. **Clone and Install**:
    ```bash

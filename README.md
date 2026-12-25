@@ -1,348 +1,153 @@
 <div align="center">
 
-<p align="center">
-  <img src="assets/branding/aether-official-logo.jpg" alt="AETHER Browser — Explore Without Limits" width="520" style="border-radius: 12px; box-shadow: 0 12px 36px rgba(0, 212, 255, 0.25);" />
-</p>
+<img src="assets/branding/aether-official-logo.jpg" alt="AETHER Browser logo" width="420" />
 
 # AETHER Browser
-### *Explore Without Limits. The Next Frontier of Browsing.*
 
-**A next-generation, high-performance, and privacy-first desktop web browser built with Electron, Chromium, and Vanilla Web Technologies.**
+**A Chromium desktop browser with a built-in ad blocker, 16 search engines, and a direct connection to AI coding tools.**
 
 [![CI](https://github.com/A2004-a/amiyo-browser/actions/workflows/ci.yml/badge.svg)](https://github.com/A2004-a/amiyo-browser/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-35D8F2.svg)](LICENSE)
-[![Electron](https://img.shields.io/badge/Electron-45.3.0-0B0F14?logo=electron&logoColor=35D8F2)](https://www.electronjs.org/)
-[![Chromium](https://img.shields.io/badge/Chromium-156-121B2B?logo=googlechrome&logoColor=7AAEFF)](https://www.chromium.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18.0.0-22c55e?logo=node.js&logoColor=white)](https://nodejs.org/)
 
-[Features](#-key-features) • [Architecture](#-architecture) • [Getting Started](#-getting-started) • [Shortcuts](#-keyboard-shortcuts) • [Security](#-security-model) • [Contributing](#-contributing)
+[Download](#download) • [Features](#features) • [AI tools](#connect-ai-tools) • [Shortcuts](#keyboard-shortcuts) • [Build](#build-from-source) • [Privacy](#privacy-and-security)
+
+<img src="docs/images/new-tab.png" alt="AETHER Browser showing the new tab page with its search box and shortcuts" width="800" />
 
 </div>
 
----
+## Download
 
-## 📖 Overview
+| System | Version | File |
+| --- | --- | --- |
+| **Mac, Apple chip** (M1 or later) | 2.0.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.0.0/AETHER-Browser-2.0.0-mac-arm64.dmg) |
+| **Mac, Intel** | 2.0.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.0.0/AETHER-Browser-2.0.0-mac-x64.dmg) (not yet tested on an Intel Mac) |
+| **Windows** (64-bit) | 1.3.0 | [Installer](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-1.3.0-x64.exe) or [portable .zip](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-1.3.0-x64.zip) |
+| **Linux** (64-bit) | 0.1.0 | [AppImage](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.AppImage), [.deb](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.deb) or [.tar.gz](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.tar.gz) |
+| **Android** | 1.3.0 | [Download .apk](https://github.com/A2004-a/amiyo-browser/releases/download/v1.3.0/AETHER-Browser-v1.3.0-Android.apk) |
+| **iPhone and iPad** | Source only | [Setup guide](ios/README.md) |
 
-**AETHER Browser** is a premium desktop web browser engineered from the ground up for blistering speed, unyielding privacy, intelligent productivity, and futuristic aesthetics.
+This page describes version 2.0.0. The older Windows, Linux and Android versions do not have all of these features.
 
-Positioned to compete with modern desktop browsers like Google Chrome, Brave, and Microsoft Edge, AETHER Browser rejects fragile legacy `webview` tags or iframe workarounds in favor of native Chromium `WebContentsView` architecture with complete multi-process memory isolation and zero telemetry leakage.
+### Install on a Mac
 
----
+Needs macOS 13 or later.
 
-## 💾 Cross-Platform Downloads (Windows, Mac, Linux, Android, iOS) — v0.1.0
+1. Open the `.dmg` and drag AETHER Browser to Applications.
+2. Open it. macOS blocks it the first time, because the app is not signed with an Apple certificate.
+3. Go to **System Settings > Privacy & Security** and click **Open Anyway**.
 
-Get the latest release for your operating system:
+## Features
 
-| Platform | Format | Architecture | Download Link | Description |
-|:---|:---|:---|:---|:---|
-| 🪟 **Windows** | **Portable (.zip)** | `x64` (64-bit) | [⬇️ **Download Windows Portable**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-0.1.0-x64.zip) | Standalone portable folder & executable (Zero installation) |
-| 🪟 **Windows** | **Installer (.exe)** | `x64` (64-bit) | [⬇️ **Download Windows Setup**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-0.1.0-x64.exe) | One-click setup with desktop & start menu shortcuts |
-| 🍎 **macOS** | **Disk Image (.dmg)** | `Universal` / `arm64` / `x64` | [⬇️ **Download macOS DMG**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-mac-universal.dmg) | Drag-and-drop installer for Apple Silicon & Intel Macs |
-| 🍎 **macOS** | **ZIP Archive (.zip)** | `Universal` / `arm64` / `x64` | [⬇️ **Download macOS ZIP**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-mac-universal.zip) | Extracted `.app` package |
-| 🐧 **Linux** | **AppImage (.AppImage)** | `x64` | [⬇️ **Download AppImage**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.AppImage) | Universal single-file executable for all Linux distributions |
-| 🐧 **Linux** | **Debian (.deb)** | `x64` | [⬇️ **Download DEB Package**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.deb) | Native package for Ubuntu, Debian, Mint |
-| 🐧 **Linux** | **Tarball (.tar.gz)** | `x64` | [⬇️ **Download Linux Tarball**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.tar.gz) | Standalone portable binary archive |
-| 🤖 **Android** | **Android APK (.apk)** | `arm64-v8a` / `armeabi-v7a` | [⬇️ **Download Android APK**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-v0.1.0-Android.apk) ([v1.3.0 Latest](https://github.com/A2004-a/amiyo-browser/releases/download/v1.3.0/AETHER-Browser-v1.3.0-Android.apk)) | Native Android browser package with Desktop Site, Obsidian Dark & Cyberpunk Cyan Theme |
-| 🍏 **iOS** | **iOS App Package (.ipa)** | `arm64` (iPhone / iPad) | [⬇️ **Download iOS IPA**](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-v0.1.0-iOS.ipa) | Sideloadable via AltStore / Sideloadly / TrollStore |
-| 🍏 **iOS** | **Swift Source & PWA** | `iOS 15.0+` (iPhone / iPad) | [📱 **iOS Setup & PWA Guide**](ios/README.md) | Full-screen PWA standalone app + Swift WKWebView project |
-| 📦 **All Platforms** | **Release Hub** | All Platforms | [📦 **View GitHub Releases**](https://github.com/A2004-a/amiyo-browser/releases/tag/v0.1.0) | All release assets, changelogs, and checksums |
+**Privacy**
+- **AETHER Shields** blocks ads and trackers with EasyList, EasyPrivacy and uBlock Origin lists, which update by themselves.
+- **Dangerous site warnings** for known phishing and malware sites, checked on your computer.
+- **Private windows** that erase their cookies and storage when closed.
+- **Tor or your own proxy** (SOCKS or HTTP). Tor must already be running on your computer.
 
----
+**Search**
+- **16 search engines:** Google, Bing, Yahoo, DuckDuckGo, Brave Search, Startpage, Qwant, Mojeek, Swisscows, Kagi, Ecosia, Perplexity, Yandex, Baidu, Naver and Wikipedia. You can add your own too.
+- **Shortcuts in the address bar:** `!w` for Wikipedia, `!yt` for YouTube, `!gh` for GitHub, and more.
 
-## ✨ Key Features
+**Tabs**
+- Tab groups, vertical tabs, tab search and split screen.
+- Sleeping tabs free up memory after a time you choose.
 
-### 🛡️ AETHER Shields (Ad & Tracker Blocker)
-- **Built-in Ad & Tracker Blocker**: Blocks 50+ intrusive ad networks, analytics engines, and tracking pixels using high-performance regex matching via `session.webRequest`.
-- **Automatic HTTPS Enforcement**: Seamlessly upgrades insecure HTTP requests to encrypted HTTPS.
-- **Fingerprinting Resistance**: Dispatches `Sec-GPC` (Global Privacy Control) and `DNT` (Do Not Track) headers on every network request.
-- **Interactive Shields Popover**: Live counter of blocked trackers and ads per active tab with toggle controls.
+**Tools**
+- Reader mode, full-page screenshots, picture-in-picture, quick notes and a phone-size view.
+- **Saved logins**, encrypted on your computer and filled in only when you ask.
+- **Chrome extensions** loaded from an unpacked folder. Not every extension works, and the Chrome Web Store cannot install.
+- **AI side panel** to summarise a page or ask about it. It has a simple built-in mode, or you can use Gemini, OpenAI or a local Ollama model.
 
-### 🧠 AETHER Intelligence (AI Assistant Sidebar)
-- **Built-in Assistant Sidebar (`Ctrl + Shift + A`)**: Context-aware AI assistant docked alongside web content.
-- **Instant Webpage Summarization**: Generates executive summaries of long articles, papers, and docs with one click.
-- **Page Q&A**: Interrogate the current webpage content in real time.
-- **Omnibox AI Routing**: Type `@ai <your question>` directly into the address bar.
+## Connect AI tools
 
-### 🗂️ Advanced Tab Management & Spaces
-- **Tab Groups**: Group tabs by project or subject with custom group names and colors.
-- **Vertical Tabs Mode (`Ctrl + Shift + V`)**: Edge-inspired collapsible sidebar tabs for ultrawide monitors and heavy tab users.
-- **Tab Sleeping / Memory Saver**: Automatically suspends idle background tabs after inactivity to reduce RAM consumption by up to 45%.
-- **Tab Search (`Ctrl + Shift + A`)**: Quickly filter, locate, and switch across dozens of open tabs.
-- **Closed Tab Restoration (`Ctrl + Shift + T`)**: Instant undo stack for accidentally closed tabs.
-- **Split-Screen Browsing**: Side-by-side view of two tabs within one window.
+Claude Code, Codex and OpenCode can open pages in AETHER, read them, take screenshots, click and type. This is useful for testing a site while you build it.
 
-### 🔍 Intelligent Omnibox & Dynamic Search
-- **Instant Engine Switching**: Choose DuckDuckGo, Google, Bing, Yahoo, or Ecosia on the fly from the Omnibox or New Tab Page.
-- **Bang Shortcuts**: Quick search triggers (`!d` for DuckDuckGo, `!g` for Google, `!b` for Bing, `!w` for Wikipedia, `!y` for YouTube, `!e` for Ecosia).
-- **Security & SSL Badging**: Live TLS certificate state, HTTP warning alerts, and internal system page security indicators.
+<div align="center">
+<img src="docs/images/ai-connections.png" alt="The AI Connections settings page, with a Connect button for Claude Code, Codex and OpenCode" width="720" />
+</div>
 
-### 📖 Distraction-Free Reader Mode (`Ctrl + Alt + R`)
-- Strips ads, sidebars, and clutter into a clean, typography-focused reading layout.
-- Per-article word count, estimated reading time, and clean light/dark reading themes.
+1. Open **Settings > AI Connections**.
+2. Choose **Read only** or **Read, click and type**.
+3. Click **Connect** next to your tool, then restart that tool.
 
-### 📸 Full-Page Web Capture & Screenshots (`Ctrl + Shift + S`)
-- Capture full-page or viewport screenshots without external extensions.
-- Instant copy to system clipboard or direct file download.
+Then ask it something like:
 
-### 🏠 AETHER Nexus (New Tab Dashboard)
-- Featuring the official AETHER 3D Infinite A emblem and stylized metallic wordmark.
-- Dynamic search box with active search engine selector badge.
-- Quick shortcut grid, custom wallpapers, and theme customizer (Obsidian Dark, Modern Light, AETHER Cyan).
+> Open localhost:3000 in AETHER, fill in the sign-up form and tell me about any console errors.
 
----
+This is off by default and works only on your computer. AI tools get their own tabs with separate storage, and can't see your other tabs unless you share one. Read the [full guide](docs/connect-ai-tools.md) before you share a tab you are signed in to.
 
-### New in 2.0
-- **AI Connections (MCP)**: Claude Code, Codex and OpenCode can open, read and test pages in the browser. Off by default. Set it up in Settings > AI Connections.
-- **Full filter lists** (EasyList, EasyPrivacy, uBlock Origin), downloaded and updated by the browser. The lists keep their own licences.
-- **Dangerous site warnings**, **saved logins** and **unpacked Chrome extensions**.
+## Keyboard shortcuts
 
-## 🏛️ Architecture
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| New tab / close tab | `Cmd+T` / `Cmd+W` | `Ctrl+T` / `Ctrl+W` |
+| Reopen closed tab | `Cmd+Shift+T` | `Ctrl+Shift+T` |
+| Search open tabs | `Cmd+Shift+A` | `Ctrl+Shift+A` |
+| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
+| Address bar | `Cmd+L` | `Ctrl+L` |
+| Back / forward | `Cmd+[` / `Cmd+]` | `Alt+Left` / `Alt+Right` |
+| Find in page | `Cmd+F` | `Ctrl+F` |
+| Command palette | `Cmd+K` | `Ctrl+K` |
+| Private window | `Cmd+Shift+N` | `Ctrl+Shift+N` |
+| Bookmark page | `Cmd+D` | `Ctrl+D` |
+| History | `Cmd+Y` | `Ctrl+H` |
+| Downloads | `Cmd+Option+L` | `Ctrl+J` |
+| Reader mode | `Cmd+Option+R` | `Ctrl+Alt+R` |
+| Screenshot | `Cmd+Shift+S` | `Ctrl+Shift+S` |
+| Settings | `Cmd+,` | `Ctrl+,` |
 
-AETHER Browser enforces a strict multi-process security boundary:
+Press `Cmd+/` or `Ctrl+/` in the browser to see the shortcut list.
 
-```mermaid
-graph TD
-    subgraph MainProcess ["Electron Main Process"]
-        WM[Window Manager]
-        TC[Tab Controller]
-        SM[Storage Manager]
-        DC[Download Controller]
-        NC[Navigation Controller]
-        SH[AETHER Shields Controller]
-        AI[AETHER Intelligence Controller]
-        IPC[IPC Handlers]
-    end
+## Build from source
 
-    subgraph PreloadBridge ["Preload Isolation Bridge"]
-        CB[contextBridge amiyoAPI / aetherAPI]
-    end
-
-    subgraph RendererUI ["Renderer Process (Browser Shell UI)"]
-        UI[Tab Strip & Omnibox UI]
-        NTP[AETHER Nexus Homepage]
-        AIP[AI Assistant Side Panel]
-        STATE[State Store]
-        INTERNAL["Internal Pages: aether://newtab, aether://history, aether://settings"]
-    end
-
-    subgraph WebViews ["WebContentsView Instances (Sandboxed)"]
-        WCV1["Tab 1: WebContentsView (External Web)"]
-        WCV2["Tab 2: WebContentsView (External Web)"]
-    end
-
-    UI -->|Safe IPC| CB
-    CB -->|Validated Channels| IPC
-    IPC --> TC
-    IPC --> SM
-    IPC --> DC
-    IPC --> NC
-    IPC --> SH
-    IPC --> AI
-    TC -->|Controls Bounds & Visibility| WCV1
-    TC -->|Controls Bounds & Visibility| WCV2
-```
-
-- **Main Process (`electron/`)**: Owns the native application window, manages isolated `WebContentsView` instances, coordinates storage, shields, and AI services.
-- **Preload Bridge (`preload.js`)**: Exposes a hardened whitelist API via `contextBridge`. Direct Node.js access is never accessible to renderers.
-- **Renderer Process (`src/`)**: Pure HTML5, CSS3, and Vanilla JavaScript UI (zero heavy frameworks, instant startup).
-- **Isolated Views**: Each tab runs in an independent sandboxed `WebContentsView` with `contextIsolation: true`, `sandbox: true`, and `nodeIntegration: false`.
-
----
-
-## 📂 Project Structure
-
-```
-aether-browser/
-├── .github/
-│   ├── workflows/
-│   │   ├── ci.yml                 # Continuous integration pipeline
-│   │   ├── build-all-platforms.yml # Multi-platform builds (Win, Mac, Linux, Android)
-│   │   └── build-windows.yml      # Windows 64-bit automated build
-│   └── ISSUE_TEMPLATE/
-│       ├── bug_report.yml         # Structured bug report form
-│       └── feature_request.yml    # Feature request form
-│
-├── assets/
-│   └── branding/                  # Official AETHER logo artwork & vectors
-│       ├── aether-official-logo.jpg # Official 3D master artwork
-│       ├── logo.svg               # Primary logo lockup with wordmark
-│       ├── icon.svg               # 512x512 app icon vector
-│       └── favicon.svg            # 32x32 browser favicon
-│
-├── electron/                      # Main process modules
-│   ├── window-manager.js          # BrowserWindow & view layout management
-│   ├── tab-controller.js          # WebContentsView lifecycle & tab management
-│   ├── navigation-controller.js   # Omnibox URL parsing, search routing, bangs
-│   ├── shields-controller.js      # AETHER Shields ad/tracker blocker
-│   ├── ai-controller.js           # AETHER Intelligence summarization & Q&A
-│   ├── download-controller.js     # Native download stream management
-│   ├── permission-controller.js   # Web permission validation & prompt handler
-│   ├── session-manager.js         # Cookie partitions & private session isolation
-│   ├── storage-manager.js         # JSON-backed atomic file storage
-│   ├── menu-manager.js            # Application menu & context menus
-│   ├── reader-controller.js       # Distraction-free article extraction
-│   ├── capture-controller.js      # Full & viewport screenshot capture
-│   └── ipc-handlers.js            # Secure IPC channel dispatchers
-│
-├── src/                           # Renderer process (Browser Shell)
-│   ├── index.html                 # Main browser UI shell
-│   ├── styles/                    # Modular CSS design system (Obsidian, Cyan)
-│   └── js/                        # Renderer JavaScript modules
-│       ├── app.js                 # UI coordinator & application bootstrap
-│       ├── omnibox.js             # Address input, dynamic search, suggestions
-│       ├── homepage.js            # AETHER Nexus New Tab page & customizer
-│       ├── tab-manager.js         # Tabs strip, vertical tabs, groups
-│       ├── ai-panel.js            # AI Assistant sidebar interface
-│       ├── bookmark-manager.js    # Bookmark manager UI & import/export
-│       ├── history-manager.js     # Browsing history UI & search
-│       ├── download-manager.js    # Download progress & notifications
-│       └── settings-manager.js    # Preferences dashboard
-│
-├── data/                          # Local data directory (Git-ignored)
-├── scripts/                       # Developer & runtime utilities
-│   ├── build-portable-windows.js  # Portable Windows packager
-│   └── run-electron.js            # Production runner with sandbox flags
-│
-├── tests/                         # 10/10 Passing unit & integration test suites
-│   ├── run-all.js                 # Master test runner
-│   ├── navigation.test.js         # Omnibox & URL test suite
-│   ├── bookmarks.test.js          # Bookmark storage test suite
-│   ├── history.test.js            # History storage test suite
-│   ├── settings.test.js           # Settings persistence test suite
-│   ├── tabs.test.js               # Tab logic test suite
-│   ├── ai.test.js                 # AI controller test suite
-│   ├── shields.test.js            # Shields blocker test suite
-│   ├── tab-groups.test.js         # Tab groups test suite
-│   ├── memory-saver.test.js       # Tab suspension test suite
-│   └── reader-mode.test.js        # Reader extraction test suite
-│
-├── package.json                   # Project manifest & dependencies
-├── preload.js                     # Secure ContextBridge API
-└── LICENSE                        # MIT License
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- [Node.js](https://nodejs.org/) (version 18.0.0 or higher)
-- [npm](https://www.npmjs.com/) (version 9.0.0 or higher)
-
-### Installation
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/A2004-a/amiyo-browser.git
-   cd amiyo-browser
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Launch AETHER Browser:**
-   ```bash
-   npm start
-   ```
-
-4. **Build Portable Windows Package:**
-   ```bash
-   npm run build:portable
-   ```
-
----
-
-## 🧪 Testing
-
-AETHER Browser includes 10 automated test suites covering all subsystems:
+You need [Node.js](https://nodejs.org/) 22.12 or later.
 
 ```bash
-npm test
+git clone https://github.com/A2004-a/amiyo-browser.git
+cd amiyo-browser
+npm install
+npm start
 ```
 
-Expected output:
-```
-========================================
-       AETHER Browser Test Suite       
-========================================
+| Command | What it does |
+| --- | --- |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | Tests the whole browser window |
+| `npm run test:live` | Tests browsing in the real app |
+| `npm run test:connect` | Tests the AI connection |
+| `npm run dist:mac` | Builds the Mac installers into `dist/` |
+| `npm run dist:win` | Builds for Windows |
+| `npm run dist:linux` | Builds for Linux |
 
-Testing NavigationController...
-✔ NavigationController tests passed!
-Testing Bookmarks Storage...
-✔ Bookmarks tests passed!
-Testing History Storage...
-✔ History tests passed!
-Testing Settings Storage...
-✔ Settings tests passed!
-Testing Tabs Logic...
-✔ Tabs logic tests passed!
-Testing AiController...
-✔ AiController tests passed!
-Testing ShieldsController (Ad & Tracker Blocker)...
-✔ ShieldsController tests passed!
-Testing Tab Groups Architecture...
-✔ Tab Groups tests passed!
-Testing Memory Saver / Sleeping Tabs...
-✔ Memory Saver tests passed!
-Testing Reader Mode (Readability & Article Extraction)...
-✔ Reader Mode tests passed!
+### How the code is organised
 
-========================================
-  ALL UNIT TEST SUITES PASSED (10/10)!  
-========================================
-```
+| Folder | Contents |
+| --- | --- |
+| `main.js`, `electron/` | Windows, tabs, blocking, storage and the AI connection |
+| `preload.js` | The limited bridge between the interface and the app |
+| `src/` | The browser interface, in plain HTML, CSS and JavaScript |
+| `tests/` | All tests |
+| `android/`, `ios/` | The mobile versions |
+| `docs/` | The [AI guide](docs/connect-ai-tools.md) and [browser audit](docs/BROWSER_AUDIT.md) |
 
----
+## Privacy and security
 
-## ⌨️ Keyboard Shortcuts
+- History, bookmarks and settings stay on your computer. AETHER has no account and no sync.
+- AETHER contacts other servers to download its blocking lists and check GitHub for a new version. Your search engine receives what you search for, and may receive what you type in the address bar so it can suggest searches.
+- If you choose Gemini or OpenAI for the side panel, your question and the page text are sent to that company.
+- Each website runs in its own sandboxed view, without access to your files or to Node.js.
 
-| Shortcut | Action |
-|---|---|
-| <kbd>Ctrl</kbd> + <kbd>T</kbd> | Open new tab |
-| <kbd>Ctrl</kbd> + <kbd>W</kbd> | Close active tab |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | Restore recently closed tab |
-| <kbd>Ctrl</kbd> + <kbd>L</kbd> | Focus address bar (Omnibox) |
-| <kbd>Ctrl</kbd> + <kbd>R</kbd> | Reload page |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | Hard reload (bypass cache) |
-| <kbd>Alt</kbd> + <kbd>Left</kbd> | Navigate back |
-| <kbd>Alt</kbd> + <kbd>Right</kbd> | Navigate forward |
-| <kbd>Ctrl</kbd> + <kbd>D</kbd> | Bookmark active page |
-| <kbd>Ctrl</kbd> + <kbd>H</kbd> | Open history |
-| <kbd>Ctrl</kbd> + <kbd>J</kbd> | Open downloads |
-| <kbd>Ctrl</kbd> + <kbd>F</kbd> | Find in page |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> | Toggle AETHER Intelligence AI panel |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd> | Toggle Vertical Tabs mode |
-| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd> | Toggle Reader Mode |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Full-page / Viewport Web Capture |
-| <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Zoom in / Zoom out / Reset zoom |
-| <kbd>Ctrl</kbd> + <kbd>Tab</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> | Switch next / previous tab |
-| <kbd>Ctrl</kbd> + <kbd>1</kbd>–<kbd>8</kbd> / <kbd>9</kbd> | Jump to tab 1–8 / Last tab |
-| <kbd>Ctrl</kbd> + <kbd>N</kbd> | Open new window |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd> | Open new private window |
-| <kbd>F11</kbd> | Toggle fullscreen mode |
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
----
+## Known limits
 
-## 🔒 Security Model
+- Updates are installed by hand. AETHER tells you when there is a new version.
+- On a Mac, macOS may ask for your login password once after an update, when AETHER opens your saved logins.
 
-1. **Context Isolation**: Web content running in `WebContentsView` has zero access to Electron or Node.js runtime bindings.
-2. **Restricted Preload**: The renderer accesses operating system features only through curated APIs exposed via `contextBridge.exposeInMainWorld()`.
-3. **Local Privacy**: Browsing history, cookies, and bookmarks are stored exclusively on your device in the local `data/` directory and never transmitted to external servers.
-4. **Private Sessions**: Incognito windows operate in temporary in-memory partitions that automatically purge on close.
-5. **AETHER Shields**: Pre-emptively drops tracking, analytics, and telemetry requests before socket initialization.
+## Contributing
 
-For more details, see [SECURITY.md](SECURITY.md).
+Bug reports and ideas are welcome in [Issues](https://github.com/A2004-a/amiyo-browser/issues). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). Changes in each version are in the [changelog](CHANGELOG.md).
 
----
+## License
 
-## 🤝 Contributing
-
-Contributions, feature requests, and bug reports are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
+[MIT](LICENSE). The blocking lists are downloaded separately and keep their own licences.
