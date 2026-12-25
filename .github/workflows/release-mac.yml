@@ -1,0 +1,66 @@
+name: Mac release
+
+# Run by hand. Builds both Mac installers and attaches them to an existing release or draft.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to attach the installers to
+        required: true
+        default: v2.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    name: Build and attach Mac installers
+    runs-on: macos-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check that the tag matches the app version
+        run: test "$TAG" = "v$(node -p "require('./package.json').version")"
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac -- --publish never
+
+      - name: Check the installers
+        run: |
+          cd dist
+          for arch in arm64 x64; do
+            file="AETHER-Browser-${TAG#v}-mac-$arch.dmg"
+            hdiutil verify "$file"
+            mkdir "mnt-$arch"
+            hdiutil attach -nobrowse -readonly -mountpoint "mnt-$arch" "$file"
+            codesign --verify --deep --strict "mnt-$arch/AETHER Browser.app"
+            hdiutil detach "mnt-$arch"
+          done
+          shasum -a 256 AETHER-Browser-*-mac-*.dmg | tee sums.txt
+
+      - name: Attach them and update the checksums in the notes
+        run: |
+          cd dist
+          gh release view "$TAG" --json body --jq .body > notes.md
+          node -e '
+            const fs = require("fs");
+            let notes = fs.readFileSync("notes.md", "utf8");
+            for (const line of fs.readFileSync("sums.txt", "utf8").trim().split("\n")) {
+              const file = line.split(/\s+/)[1];
+              notes = notes.split("\n").map(l => (/^[0-9a-f]{64}\s/.test(l) && l.trim().endsWith(file) ? line : l)).join("\n");
+              if (!notes.includes(line)) throw new Error("No checksum line for " + file);
+            }
+            fs.writeFileSync("notes.md", notes);
+          '
+          gh release upload "$TAG" AETHER-Browser-*-mac-*.dmg --clobber
+          gh release edit "$TAG" --notes-file notes.md

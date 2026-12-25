@@ -12,7 +12,7 @@ All notable changes to AETHER Browser will be documented in this file.
 - **Extensions** from an unpacked folder.
 - **Update notice** when a newer release is on GitHub.
 
-### Fixed after the 2.0.0 installers were built (source only)
+### Fixed
 - The copy run from source has its own Keychain entry, so it no longer asks for the login password to open the installed app's entry.
 
 ### Known limits
