@@ -12,7 +12,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Intel Mac: GitHub often has no free Apple chip machine and cancels the job
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
         node-version: [20.x, 22.x]
 
     steps:
