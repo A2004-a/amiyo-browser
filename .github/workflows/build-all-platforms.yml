@@ -22,7 +22,7 @@ jobs:
             target: win
             args: "--win --x64"
             artifact-name: AETHER-Browser-Windows-x64
-          - os: macos-latest
+          - os: macos-15-intel
             target: mac
             args: "--mac"
             artifact-name: AETHER-Browser-macOS
@@ -141,7 +141,7 @@ jobs:
 
   build-ios:
     name: Package iOS IPA & Assets
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

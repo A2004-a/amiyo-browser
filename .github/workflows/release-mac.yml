@@ -15,7 +15,7 @@ permissions:
 jobs:
   mac:
     name: Build and attach Mac installers
-    runs-on: macos-latest
+    runs-on: macos-15-intel # Apple chip machines are often unavailable; this builds for both chips
     env:
       TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ github.token }}
