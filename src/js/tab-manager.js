@@ -177,7 +177,13 @@ const TabManager = {
   // so animations, hover and dragging are not interrupted.
   signature(tab, index) {
     const group = (State.tabGroups || []).find(g => g.id === tab.groupId);
-    return JSON.stringify([index, tab.title, tab.favicon, tab.isLoading, tab.isMuted, tab.isPlayingAudio, tab.isPinned, tab.isSuspended, tab.id === State.splitTabId, tab.aiAccess, group && group.color]);
+    return JSON.stringify([index, tab.title, tab.favicon, tab.isLoading, tab.isMuted, tab.isPlayingAudio, tab.isPinned, tab.isSuspended, tab.id === State.splitTabId, tab.aiAccess, group && [group.color, group.title], this.startsGroup(tab, index)]);
+  },
+
+  // The first unpinned tab of a run carries the group's name
+  startsGroup(tab, index) {
+    const before = State.tabs[index - 1];
+    return !!tab.groupId && !tab.isPinned && !(before && before.groupId === tab.groupId && !before.isPinned);
   },
 
   markActive() {
@@ -234,12 +240,15 @@ const TabManager = {
       }
     }
 
+    const group = this.startsGroup(tab, index) && (State.tabGroups || []).find(g => g.id === tab.groupId);
+    const groupHtml = group ? `<span class="tab-group-name" title="Group: ${Utils.escapeHtml(group.title)}">${Utils.escapeHtml(group.title)}</span>` : '';
+
     // Favicon or Spinner
     let iconHtml = '';
     if (tab.isLoading) {
       iconHtml = `<div class="tab-spinner"></div>`;
     } else if (tab.favicon) {
-      iconHtml = `<div class="tab-favicon"><img src="${Utils.escapeHtml(tab.favicon)}" onerror="this.onerror=null; this.style.display='none';" /></div>`;
+      iconHtml = `<div class="tab-favicon"><img src="${Utils.escapeHtml(tab.favicon)}" data-site-icon /></div>`;
     } else {
       iconHtml = `<div class="tab-favicon">${Utils.icons.globe}</div>`;
     }
@@ -256,6 +265,7 @@ const TabManager = {
     const splitBadge = isSplit ? `<span class="tab-split-badge" title="Split Screen Active">◫</span>` : '';
 
     tabEl.innerHTML = `
+      ${groupHtml}
       ${iconHtml}
       <span class="tab-title">${Utils.escapeHtml(tab.title || 'New Tab')}</span>
       ${tab.aiAccess ? `<span class="tab-ai-badge" title="${tab.aiAccess === 'own' ? 'Opened by an AI tool. Not signed in to your accounts.' : 'Shared with AI tools while it stays on this site'}">AI</span>` : ''}
@@ -355,7 +365,7 @@ const TabManager = {
         }
         if (favEl) {
           favEl.innerHTML = tab.favicon
-            ? `<img src="${Utils.escapeHtml(tab.favicon)}" style="width:14px;height:14px;" onerror="this.style.display='none'" />`
+            ? `<img src="${Utils.escapeHtml(tab.favicon)}" style="width:14px;height:14px;" data-site-icon />`
             : Utils.icons.globe;
         }
 

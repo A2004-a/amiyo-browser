@@ -45,7 +45,7 @@ class TabController {
     this._tabsListQueued = false;
 
     this._memorySaverInterval = setInterval(() => this.checkAndSuspendInactiveTabs(), 60000);
-    this._sessionBackupInterval = setInterval(() => this.backupSessionState(), 30000);
+    this._sessionBackupInterval = setInterval(() => this.backupSessionState(), 5000);
   }
 
   // Only this window's UI: other windows (private ones above all) must not see these tabs
@@ -73,11 +73,25 @@ class TabController {
   backupSessionState() {
     if (this.isPrivate || !this._isSessionDirty) return;
     this._isSessionDirty = false;
-    storageManager.saveSessionBackup({
-      timestamp: Date.now(),
-      activeTabId: this.activeTabId,
-      tabs: this.tabs.filter(t => !t.ai).map(t => ({ url: t.url, title: t.title, favicon: t.favicon, isPinned: t.isPinned, groupId: t.groupId, zoomFactor: t.zoomFactor }))
-    });
+    this.onBackup?.(); // the window manager saves the tabs of all windows together
+  }
+
+  sessionItems() {
+    return storageManager.sessionItems(this.tabs, { groups: this.groups, activeTabId: this.activeTabId });
+  }
+
+  // Tabs are listed at once but load only when opened, so startup stays fast
+  restoreTabs(items) {
+    const active = Math.max(0, items.findIndex(t => t.active));
+    const start = this.tabs.length;
+    const add = i => {
+      const t = items[i];
+      this.createTab(t.url, { isPinned: t.isPinned, title: t.title, favicon: t.favicon, groupId: t.group && t.group.id, active: i === active, lazy: i !== active, index: start + (i === active ? 0 : i) });
+    };
+    for (const { group } of items) if (group && group.id && !this.groups.has(group.id)) this.groups.set(group.id, { ...group });
+    add(active); // first, because the first tab of a window is always loaded
+    items.forEach((t, i) => { if (i !== active) add(i); });
+    this.notifyGroupsUpdated();
   }
 
   checkAndSuspendInactiveTabs() {
@@ -331,7 +345,8 @@ class TabController {
 
     // A crashed page reloads once by itself. If it crashes again, leave it for the user.
     wc.on('render-process-gone', (event, details) => {
-      if (!alive() || details.reason === 'clean-exit' || details.reason === 'killed') return;
+      // 'killed' is the system taking the memory back: the page is gone just the same
+      if (!alive() || details.reason === 'clean-exit') return;
       console.error(`[Tab ${tab.id}] page process ended: ${details.reason}`);
       const again = tab.lastCrash && Date.now() - tab.lastCrash < 60000;
       tab.lastCrash = Date.now();
@@ -391,6 +406,7 @@ class TabController {
     wc.on('page-title-updated', (event, title) => {
       if (!alive() || tab.isInternal || tab.isError) return;
       tab.title = title || tab.url;
+      this._isSessionDirty = true;
       if (tab.historyId) storageManager.updateHistoryItem(tab.historyId, { title: tab.title });
       this.notifyTabUpdated(tab);
     });
@@ -802,6 +818,28 @@ class TabController {
     this.notifyTabUpdated(tab);
     this.load(tab, url);
     if (tab.id === this.activeTabId) tab.view.webContents.focus();
+  }
+
+  // The address turned out to be a file. Show the previous page again, or close a tab opened only for it.
+  afterDownloadStarted(tab) {
+    if (!this.getTab(tab.id) || !tab.view) return;
+    const entry = tab.trail[tab.trailPos];
+    if (entry) {
+      if (entry.internal) {
+        if (!tab.isInternal) this.showInternal(tab, entry.internal);
+        return;
+      }
+      const wc = tab.view.webContents;
+      Object.assign(tab, { url: entry.url, title: wc.getTitle() || entry.url, favicon: entry.favicon || tab.favicon, isLoading: false, isInternal: false });
+      this.notifyTabUpdated(tab);
+    } else if (tab.ai) {
+      Object.assign(tab, { isLoading: false, title: 'Download' });
+      this.notifyTabUpdated(tab);
+    } else if (this.tabs.length > 1) {
+      this.closeTab(tab.id);
+    } else {
+      this.navigateTab(tab.id, 'aether://newtab');
+    }
   }
 
   goBack(tabId) {

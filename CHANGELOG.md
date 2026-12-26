@@ -2,6 +2,26 @@
 
 All notable changes to AETHER Browser will be documented in this file.
 
+## 2.1.0 (26 December 2026)
+
+### Added
+- **Tabs survive a crash.** With "Restore tabs" on they come back by themselves; otherwise a "Restore tabs" button appears. Groups and the open tab are restored too.
+- **Pause, resume and try again** on the Downloads page.
+- **Full page screenshots.**
+- Tab groups show their name.
+
+### Fixed
+- Pausing a download did nothing.
+- A tab kept showing "Loading..." after a link turned out to be a file.
+- The History page missed pages visited since the window opened.
+- The address bar could keep an old address after a click into the page.
+- "Copy to Clipboard" for screenshots copied nothing but said it had.
+- Imported bookmark names showed codes such as `&amp;`.
+- A page stopped by the system stayed blank. It now reloads once.
+- Task manager offered to end the browser itself, where the button did nothing.
+- Site icons that fail to load show a globe, so a pinned tab is never blank.
+- "Ask AETHER" was hard to read in the light theme, and the bookmark buttons were cramped.
+
 ## 2.0.0 (25 December 2026)
 
 ### Added

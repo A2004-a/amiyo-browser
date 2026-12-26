@@ -7,6 +7,14 @@ const SearchEngines = require('../src/js/search-engines');
 const SECRET_SETTING = 'aiApiKey';
 
 
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+// One pass, so "&amp;lt;" becomes "&lt;" and not "<"
+const decodeEntities = text => String(text).replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (all, dec, hex, name) => {
+  if (name) return ENTITIES[name.toLowerCase()] ?? all;
+  const code = dec ? Number(dec) : parseInt(hex, 16);
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+});
+
 class StorageManager {
   constructor() {
     this.dataDir = this.resolveDataDir();
@@ -218,7 +226,8 @@ class StorageManager {
 
     this.cache.bookmarks = this.readJson(this.files.bookmarks, this.defaultBookmarks);
     this.cache.history = this.readJson(this.files.history, []);
-    this.cache.downloads = this.readJson(this.files.downloads, []);
+    // Nothing is running yet, so anything unfinished was cut off when the browser closed
+    this.cache.downloads = this.readJson(this.files.downloads, []).map(d => (d.state === 'progressing' ? { ...d, state: 'interrupted', isPaused: false, speed: 0 } : d));
     this.cache.permissions = this.readJson(this.files.permissions, {});
     this.cache.readingList = this.readJson(this.files.readingList, []);
     this.cache.passwords = this.readJson(this.files.passwords, []);
@@ -232,6 +241,9 @@ class StorageManager {
     this.cache.hostZoom = this.readJson(this.files.hostZoom, {});
     this.cache.customShieldRules = this.readJson(this.files.customShieldRules, []);
     this.cache.sessionBackup = this.readJson(this.files.sessionBackup, null);
+    // Still marked as running: the browser did not get to close properly last time
+    const last = this.cache.sessionBackup;
+    this.crashedTabs = last && last.running === true && Array.isArray(last.tabs) && last.tabs.length ? last.tabs : null;
     this.cache.shieldsStats = this.readJson(this.files.shieldsStats, {
       totalBlocked: 0,
       adsBlocked: 0,
@@ -536,17 +548,26 @@ class StorageManager {
   }
 
   // --- Session Restore ---
-  saveSession(tabs) {
-    if (!Array.isArray(tabs)) return false;
-    const sessionData = tabs
+  sessionItems(tabs, { groups, activeTabId } = {}) {
+    return tabs
       .filter(t => !t.ai && t.url && t.url !== 'amiyo://newtab' && t.url !== 'aether://newtab')
       .map(t => ({
         url: t.url,
         title: t.title || 'Tab',
         favicon: t.favicon || '',
-        isPinned: !!t.isPinned
+        isPinned: !!t.isPinned,
+        ...(groups && groups.get(t.groupId) ? { group: { ...groups.get(t.groupId) } } : {}),
+        ...(activeTabId && t.id === activeTabId ? { active: true } : {})
       }));
-    this.writeJson(this.files.session, sessionData);
+  }
+
+  saveSession(tabs, info) {
+    if (!Array.isArray(tabs)) return false;
+    return this.saveSessionItems(this.sessionItems(tabs, info));
+  }
+
+  saveSessionItems(items) {
+    this.writeJson(this.files.session, items);
     return true;
   }
 
@@ -719,9 +740,9 @@ class StorageManager {
     let match;
     let count = 0;
     while ((match = regex.exec(htmlString)) !== null) {
-      const url = match[1].replace(/&amp;/g, '&');
+      const url = decodeEntities(match[1]).trim();
       const rawTitle = match[2];
-      const title = rawTitle ? rawTitle.replace(/<[^>]+>/g, '').trim() : url;
+      const title = decodeEntities((rawTitle || '').replace(/<[^>]+>/g, '')).trim() || url;
       if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
         this.addBookmark({ title, url });
         count++;
@@ -770,6 +791,13 @@ class StorageManager {
   // --- Session Crash Backup ---
   getSessionBackup() {
     return this.cache.sessionBackup;
+  }
+
+  // The tabs that were open when the browser last crashed. They are handed out once.
+  takeCrashedTabs() {
+    const tabs = this.crashedTabs;
+    this.crashedTabs = null;
+    return tabs || [];
   }
 
   saveSessionBackup(data) {

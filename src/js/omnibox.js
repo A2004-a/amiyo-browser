@@ -132,8 +132,11 @@ const Omnibox = {
     const tab = State.getActiveTab();
     if (!tab || !this.inputEl) return;
 
-    // Do not overwrite input if currently focused by user
-    if (document.activeElement !== this.inputEl) {
+    // Keep what the user is typing. The box still counts as focused after a click on the
+    // page itself, so once the browser window lost the keyboard a new address must show.
+    const shown = `${tab.id} ${tab.url}`;
+    if (document.activeElement !== this.inputEl || (!document.hasFocus() && shown !== this._shownAddress)) {
+      this._shownAddress = shown;
       if (tab.url === 'amiyo://newtab' || tab.url === 'aether://newtab') {
         this.inputEl.value = '';
         const label = SearchEngines.current(State.settings).name;

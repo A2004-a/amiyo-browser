@@ -8,6 +8,7 @@ class DownloadController {
     this.activeDownloads = new Map(); // downloadId -> DownloadItem
     this.windowManager = null;
     this.reserved = new Set(); // paths being written
+    this.live = new Map(); // downloadId -> { record, changed } while it runs
   }
 
   setWindowManager(winManager) {
@@ -44,8 +45,10 @@ class DownloadController {
     // Files saved from a private window are kept, but never listed in the history of downloads
     const save = () => { if (!isPrivate) storageManager.saveDownload({ ...record }); };
     const notify = channel => this.notifyRenderer(channel, { ...record }, isPrivate ? webContents : null);
+    this.live.set(id, { record, changed: () => { record.isPaused = item.isPaused(); if (record.isPaused) record.speed = 0; notify('download-progress'); } });
     save();
     notify('download-started');
+    this.releaseTab(webContents);
 
     let lastBytes = 0;
     let lastTime = Date.now();
@@ -69,6 +72,7 @@ class DownloadController {
 
     item.once('done', (evt, state) => {
       this.activeDownloads.delete(id);
+      this.live.delete(id);
       this.reserved.delete(target);
       const received = item.getReceivedBytes();
       Object.assign(record, {
@@ -91,6 +95,20 @@ class DownloadController {
     if (win && !win.isDestroyed()) win.setProgressBar(items.length ? (total > 0 ? got / total : 2) : -1);
   }
 
+  // A download is not a page: put the tab back to what it showed before
+  releaseTab(webContents) {
+    if (!webContents || !this.windowManager) return;
+    for (const { tabController } of this.windowManager.windows.values()) {
+      const tab = tabController.tabs.find(t => t.view && t.view.webContents === webContents);
+      if (tab) setImmediate(() => tabController.afterDownloadStarted(tab));
+    }
+  }
+
+  // Saved list, with the latest progress of downloads still running
+  list() {
+    return storageManager.getDownloads().map(d => (this.live.has(d.id) ? { ...d, ...this.live.get(d.id).record } : d));
+  }
+
   // The page can only open files this browser downloaded
   isKnownFile(filePath) {
     return storageManager.getDownloads().some(d => d.savePath === filePath);
@@ -98,8 +116,10 @@ class DownloadController {
 
   pauseDownload(id) {
     const item = this.activeDownloads.get(id);
-    if (item && !item.isPaused() && item.canResume()) {
+    // canResume() is false for a running download, so it must not be asked here
+    if (item && !item.isPaused()) {
       item.pause();
+      this.live.get(id)?.changed();
       return true;
     }
     return false;
@@ -107,8 +127,9 @@ class DownloadController {
 
   resumeDownload(id) {
     const item = this.activeDownloads.get(id);
-    if (item && item.canResume()) {
+    if (item && (item.isPaused() || item.canResume())) {
       item.resume();
+      this.live.get(id)?.changed();
       return true;
     }
     return false;
@@ -118,7 +139,6 @@ class DownloadController {
     const item = this.activeDownloads.get(id);
     if (item) {
       item.cancel();
-      this.activeDownloads.delete(id);
       return true;
     }
     return false;
@@ -136,7 +156,7 @@ class DownloadController {
   }
 
   showInFolder(filePath) {
-    if (!filePath) return false;
+    if (!filePath || !this.isKnownFile(filePath) || !fs.existsSync(filePath)) return false;
     try {
       shell.showItemInFolder(filePath);
       return true;

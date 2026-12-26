@@ -44,10 +44,31 @@ const DownloadManager = {
     const activeTab = State.getActiveTab();
     if (activeTab?.url === 'aether://downloads' || activeTab?.url === 'amiyo://downloads') {
       const container = document.getElementById('internal-page-container');
-      if (container) {
-        this.render(container);
-      }
+      // Redraw only when the buttons change, so a click never lands on a replaced button
+      if (container && !this.updateRow(container, item)) this.render(container);
     }
+  },
+
+  progressText(dl) {
+    const size = dl.totalBytes > 0 ? `${Utils.formatBytes(dl.receivedBytes)} of ${Utils.formatBytes(dl.totalBytes)}` : Utils.formatBytes(dl.receivedBytes);
+    return size + (dl.state === 'progressing' && !dl.isPaused && dl.speed > 0 ? ` • ${Utils.formatBytes(dl.speed)}/s` : '');
+  },
+
+  statusText(dl) {
+    if (dl.state === 'progressing') return dl.isPaused ? 'Paused' : dl.totalBytes > 0 ? `${dl.percent || 0}%` : 'Downloading';
+    return { completed: 'Completed', cancelled: 'Cancelled', interrupted: 'Not finished' }[dl.state] || dl.state;
+  },
+
+  rowKey(dl) { return `${dl.state} ${!!dl.isPaused}`; },
+
+  updateRow(container, dl) {
+    const row = [...container.querySelectorAll('.download-item')].find(el => el.dataset.id === dl.id);
+    if (!row || row.dataset.key !== this.rowKey(dl)) return false;
+    row.querySelector('.download-size').textContent = this.progressText(dl);
+    row.querySelector('.download-status').textContent = this.statusText(dl);
+    const bar = row.querySelector('.download-progress-bar');
+    if (bar) bar.style.width = `${dl.percent || 0}%`;
+    return true;
   },
 
   updateBadge() {
@@ -84,18 +105,11 @@ const DownloadManager = {
       State.downloads.forEach(dl => {
         const itemEl = document.createElement('div');
         itemEl.className = 'download-item';
+        itemEl.dataset.id = dl.id;
+        itemEl.dataset.key = this.rowKey(dl);
 
         const isProgressing = dl.state === 'progressing';
         const isCompleted = dl.state === 'completed';
-
-        let speedText = '';
-        if (isProgressing && dl.speed > 0) {
-          speedText = ` • ${Utils.formatBytes(dl.speed)}/s`;
-        }
-
-        let statusText = dl.state;
-        if (isCompleted) statusText = 'Completed';
-        else if (isProgressing) statusText = `${dl.percent || 0}%`;
 
         itemEl.innerHTML = `
           <div class="download-main-row">
@@ -103,17 +117,21 @@ const DownloadManager = {
             <div class="download-details">
               <span class="download-name" title="Open file">${Utils.escapeHtml(dl.filename)}</span>
               <div class="download-meta">
-                <span>${Utils.formatBytes(dl.receivedBytes)} of ${Utils.formatBytes(dl.totalBytes)}${speedText}</span>
+                <span class="download-size">${this.progressText(dl)}</span>
                 <span>•</span>
-                <span style="text-transform:capitalize;color:${isCompleted ? 'var(--success)' : 'var(--text-muted)'};">${statusText}</span>
+                <span class="download-status" style="color:${isCompleted ? 'var(--success)' : 'var(--text-muted)'};">${Utils.escapeHtml(this.statusText(dl))}</span>
               </div>
             </div>
             <div class="download-actions">
               ${isProgressing ? `
+                <button class="btn-secondary btn-sm pause-btn">${dl.isPaused ? 'Resume' : 'Pause'}</button>
                 <button class="btn-secondary btn-sm cancel-btn">Cancel</button>
               ` : ''}
               ${isCompleted ? `
                 <button class="btn-secondary btn-sm show-folder-btn">Show in folder</button>
+              ` : ''}
+              ${!isProgressing && !isCompleted && /^https?:/i.test(dl.url || '') ? `
+                <button class="btn-secondary btn-sm retry-btn">Try again</button>
               ` : ''}
             </div>
           </div>
@@ -129,6 +147,13 @@ const DownloadManager = {
             IpcClient.openDownloadFile(dl.savePath);
           }
         });
+
+        itemEl.querySelector('.pause-btn')?.addEventListener('click', () => {
+          if (dl.isPaused) IpcClient.resumeDownload(dl.id);
+          else IpcClient.pauseDownload(dl.id);
+        });
+
+        itemEl.querySelector('.retry-btn')?.addEventListener('click', () => IpcClient.navigateTab(State.activeTabId, dl.url));
 
         itemEl.querySelector('.cancel-btn')?.addEventListener('click', () => {
           IpcClient.cancelDownload(dl.id);

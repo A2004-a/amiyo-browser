@@ -260,6 +260,7 @@ const api = {
   // --- Web Capture / Screenshot ---
   capture: {
     viewport: (tabId) => ipcRenderer.invoke('capture:viewport', tabId),
+    shot: (tabId, full) => ipcRenderer.invoke('capture:shot', tabId, full),
     clipboard: (tabId) => ipcRenderer.invoke('capture:clipboard', tabId),
     save: (tabId, defaultName) => ipcRenderer.invoke('capture:save', tabId, defaultName)
   },

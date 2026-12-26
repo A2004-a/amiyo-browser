@@ -194,3 +194,7 @@ const Utils = {
   }
 };
 
+// A site icon that cannot be loaded becomes the globe instead of an empty space
+document.addEventListener('error', event => {
+  if (event.target instanceof HTMLImageElement && event.target.hasAttribute('data-site-icon')) event.target.outerHTML = Utils.icons.globe;
+}, true);

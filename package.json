@@ -1,6 +1,6 @@
 {
   "name": "aether-browser",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "AETHER Browser — Explore Without Limits. Modern, fast, and secure desktop web browser built with Electron and Chromium",
   "main": "main.js",
   "scripts": {
@@ -9,6 +9,8 @@
     "test:e2e": "node -e \"const cp = require('child_process'); const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE; const child = cp.spawn(require('electron'), ['--disable-gpu', 'tests/e2e-verification.js'], { env, stdio: 'inherit' }); child.on('exit', (c) => process.exit(c));\"",
     "test:live": "electron tests/live-app.js",
     "test:connect": "electron tests/live-connect.js",
+    "test:features": "electron tests/live-features.js",
+    "test:restore": "node tests/live-restore.js",
     "test:integration": "node tests/integration.test.js",
     "server:test": "node scripts/test-server.js",
     "dist:win": "electron-builder --win --x64",

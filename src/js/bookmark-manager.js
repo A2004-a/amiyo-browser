@@ -42,7 +42,7 @@ const BookmarksBar = {
       item.title = `${bm.title}\n${bm.url}`;
 
       const icon = bm.favicon
-        ? `<img src="${Utils.escapeHtml(bm.favicon)}" onerror="this.onerror=null; this.style.display='none';" />`
+        ? `<img src="${Utils.escapeHtml(bm.favicon)}" data-site-icon />`
         : Utils.icons.globe;
 
       item.innerHTML = `
@@ -121,7 +121,7 @@ const BookmarkManager = {
         card.className = 'bookmark-card';
         card.innerHTML = `
           <div class="bookmark-card-icon">
-            ${bm.favicon ? `<img src="${Utils.escapeHtml(bm.favicon)}" onerror="this.onerror=null; this.style.display='none';" />` : Utils.icons.globe}
+            ${bm.favicon ? `<img src="${Utils.escapeHtml(bm.favicon)}" data-site-icon />` : Utils.icons.globe}
           </div>
           <div class="bookmark-card-info">
             <div class="bookmark-card-title">${Utils.escapeHtml(bm.title)}</div>

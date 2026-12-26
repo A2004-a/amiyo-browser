@@ -20,6 +20,11 @@ const HistoryManager = {
 
     const listEl = container.querySelector('#hist-list');
     const searchInput = container.querySelector('#hist-search');
+    // State.history was read when the window opened
+    IpcClient.getHistory().then(items => {
+      State.history = items || [];
+      if (listEl.isConnected) renderList(searchInput.value);
+    }).catch(() => {});
 
     const renderList = (filter = '') => {
       listEl.innerHTML = '';
@@ -52,7 +57,7 @@ const HistoryManager = {
           itemEl.innerHTML = `
             <span class="history-time">${Utils.formatTime(h.timestamp)}</span>
             <div class="history-icon">
-              ${h.favicon ? `<img src="${Utils.escapeHtml(h.favicon)}" onerror="this.onerror=null; this.style.display='none';" />` : Utils.icons.globe}
+              ${h.favicon ? `<img src="${Utils.escapeHtml(h.favicon)}" data-site-icon />` : Utils.icons.globe}
             </div>
             <div class="history-info">
               <span class="history-title">${Utils.escapeHtml(h.title)}</span>

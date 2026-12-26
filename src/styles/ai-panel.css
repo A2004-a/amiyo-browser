@@ -382,6 +382,11 @@
   box-shadow: 0 0 10px rgba(138, 180, 248, 0.35) !important;
 }
 
+[data-theme="light"] .ai-sparkle-btn:not(.active) {
+  color: #3730a3 !important;
+  border-color: rgba(79, 70, 229, 0.45) !important;
+}
+
 .ai-sparkle-btn.active {
   background: linear-gradient(135deg, #7928ca 0%, #4f46e5 100%) !important;
   color: #ffffff !important;

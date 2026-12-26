@@ -97,6 +97,8 @@ const App = {
       State.downloads = [];
       State.permissions = {};
 
+      this.offerCrashedTabs();
+
       // Background non-blocking fetch of heavy auxiliary stores (history, bookmarks, downloads, permissions)
       Promise.allSettled([
         IpcClient.getBookmarks(),
@@ -1293,7 +1295,7 @@ const App = {
           ${openTabs.map((t, idx) => `
             <div class="tab-search-row ${t.id === State.activeTabId ? 'selected' : ''}" data-tab-id="${t.id}" data-idx="${idx}">
               <div style="width:16px;height:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                ${t.favicon ? `<img src="${Utils.escapeHtml(t.favicon)}" style="width:16px;height:16px;" onerror="this.style.display='none'" />` : Utils.icons.globe}
+                ${t.favicon ? `<img src="${Utils.escapeHtml(t.favicon)}" style="width:16px;height:16px;" data-site-icon />` : Utils.icons.globe}
               </div>
               <span class="tab-search-title">${Utils.escapeHtml(t.title || 'New Tab')}</span>
               <span class="tab-search-url">${Utils.escapeHtml(t.url || '')}</span>
@@ -1332,7 +1334,7 @@ const App = {
         resultsContainer.innerHTML = filtered.map(t => `
           <div class="tab-search-row ${t.id === State.activeTabId ? 'selected' : ''}" data-tab-id="${t.id}">
             <div style="width:16px;height:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              ${t.favicon ? `<img src="${Utils.escapeHtml(t.favicon)}" style="width:16px;height:16px;" onerror="this.style.display='none'" />` : Utils.icons.globe}
+              ${t.favicon ? `<img src="${Utils.escapeHtml(t.favicon)}" style="width:16px;height:16px;" data-site-icon />` : Utils.icons.globe}
             </div>
             <span class="tab-search-title">${Utils.escapeHtml(t.title || 'New Tab')}</span>
             <span class="tab-search-url">${Utils.escapeHtml(t.url || '')}</span>
@@ -1360,13 +1362,13 @@ const App = {
       try {
         const tasks = await IpcClient.api.system.getTasks();
         const tbody = document.getElementById('task-manager-tbody');
-        if (!tbody) return;
+        if (!tbody) { clearInterval(interval); return; } // the dialog was closed
 
         tbody.innerHTML = (tasks || []).map(task => `
           <tr>
             <td>
               <div style="display:flex;align-items:center;gap:8px;">
-                <span>${task.type === 'browser' ? '🌐' : task.type === 'tab' ? '📄' : task.type === 'ai' ? '✨' : '⚙️'}</span>
+                <span>${task.type === 'Browser' ? '🌐' : task.tabId ? '📄' : '⚙️'}</span>
                 <div>
                   <div style="font-weight:600;">${Utils.escapeHtml(task.title || task.name)}</div>
                   <div style="font-size:10px;color:var(--text-muted);">${Utils.escapeHtml(task.name)}</div>
@@ -1377,8 +1379,8 @@ const App = {
             <td><strong>${(parseFloat(task.cpu) || 0).toFixed(1)}%</strong></td>
             <td>${task.memoryMB} MB</td>
             <td>
-              ${task.type !== 'browser' ? `
-                <button class="task-btn-kill" data-pid="${task.pid}" data-tab-id="${task.tabId || ''}">End Process</button>
+              ${task.tabId ? `
+                <button class="task-btn-kill" data-pid="${task.pid}" data-tab-id="${task.tabId}">Close tab</button>
               ` : '<span style="color:var(--text-muted);font-size:10px;">Core</span>'}
             </td>
           </tr>
@@ -1427,23 +1429,26 @@ const App = {
     interval = setInterval(renderTable, 2000);
   },
 
-  async openWebCapture() {
+  async openWebCapture(full = false) {
     const tabId = State.activeTabId;
     if (!tabId || !IpcClient.api?.capture) return;
 
     try {
-      const res = await IpcClient.api.capture.viewport(tabId);
+      const res = await IpcClient.api.capture.shot(tabId, full === true);
       const dataUrl = (typeof res === 'object' && res?.dataUrl) ? res.dataUrl : res;
       if (!dataUrl || typeof dataUrl !== 'string') {
-        console.warn('Capture returned empty or invalid data');
+        this.showModal('Web Capture / Screenshot', '<p>The picture could not be taken. Try again when the page has loaded.</p>', [
+          { label: 'Close', class: 'btn-secondary', click: () => this.closeModal() }
+        ]);
         return;
       }
       const bodyHtml = `
         <div style="display:flex;flex-direction:column;gap:14px;align-items:center;">
-          <div style="max-height:300px;overflow:hidden;border-radius:8px;border:1px solid var(--border-subtle);box-shadow:var(--shadow-md);">
+          <div style="max-height:300px;overflow:auto;border-radius:8px;border:1px solid var(--border-subtle);box-shadow:var(--shadow-md);">
             <img src="${dataUrl}" style="width:100%;height:auto;display:block;" />
           </div>
           <div style="display:flex;gap:10px;width:100%;justify-content:flex-end;">
+            ${full === true || State.getActiveTab()?.isInternal ? '' : '<button class="btn-secondary" id="cap-full-btn">Capture full page</button>'}
             <button class="btn-secondary" id="cap-copy-btn">📋 Copy to Clipboard</button>
             <button class="btn-primary" id="cap-save-btn">💾 Save Image (.png)</button>
           </div>
@@ -1455,15 +1460,20 @@ const App = {
       ]);
 
       document.getElementById('cap-copy-btn')?.addEventListener('click', async () => {
-        await IpcClient.api.capture.clipboard(tabId);
+        const done = await IpcClient.api.capture.clipboard(tabId);
         const b = document.getElementById('cap-copy-btn');
-        if (b) b.textContent = '✔ Copied!';
+        if (b) b.textContent = done ? '✔ Copied!' : 'Could not copy';
       });
 
       document.getElementById('cap-save-btn')?.addEventListener('click', async () => {
-        await IpcClient.api.capture.save(tabId, `aether-capture-${Date.now()}.png`);
+        const done = await IpcClient.api.capture.save(tabId, `aether-capture-${Date.now()}.png`);
         const b = document.getElementById('cap-save-btn');
-        if (b) b.textContent = '✔ Saved!';
+        if (b && done) b.textContent = '✔ Saved!';
+      });
+
+      document.getElementById('cap-full-btn')?.addEventListener('click', () => {
+        this.closeModal();
+        this.openWebCapture(true);
       });
     } catch (e) {
       console.warn('Capture failed:', e);
@@ -1561,6 +1571,20 @@ const App = {
     btn.onclick = () => { btn.remove(); IpcClient.createTab(url); };
     document.getElementById('security-badge')?.after(btn);
     setTimeout(() => btn.remove(), 10000);
+  },
+
+  // After a crash, offer the tabs that were open (with "Restore tabs" on they are already back)
+  async offerCrashedTabs() {
+    const { count } = await IpcClient.getSessionBackup().catch(() => null) || {};
+    if (!count) return;
+    const btn = document.createElement('button');
+    btn.id = 'restore-notice';
+    btn.className = 'popup-notice';
+    btn.textContent = count === 1 ? 'Restore 1 tab' : `Restore ${count} tabs`;
+    btn.title = 'AETHER did not close properly last time';
+    btn.onclick = () => { btn.remove(); IpcClient.restoreSessionBackup(); };
+    document.getElementById('security-badge')?.after(btn);
+    setTimeout(() => btn.remove(), 60000);
   },
 
   // "Ctrl+Shift+T" -> "⇧⌘T" on a Mac

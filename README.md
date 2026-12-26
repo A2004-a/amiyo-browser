@@ -115,6 +115,8 @@ npm start
 | `npm run test:e2e` | Tests the whole browser window |
 | `npm run test:live` | Tests browsing in the real app |
 | `npm run test:connect` | Tests the AI connection |
+| `npm run test:features` | Tests downloads, tabs, permissions and other features |
+| `npm run test:restore` | Crashes the app and checks that tabs come back |
 | `npm run dist:mac` | Builds the Mac installers into `dist/` |
 | `npm run dist:win` | Builds for Windows |
 | `npm run dist:linux` | Builds for Linux |

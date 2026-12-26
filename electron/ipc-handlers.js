@@ -324,7 +324,7 @@ function registerIpcHandlers() {
 
   // --- Downloads ---
   handle('downloads:get', () => {
-    return storageManager.getDownloads();
+    return downloadController.list();
   });
 
   handle('downloads:pause', (event, id) => {
@@ -623,22 +623,21 @@ function registerIpcHandlers() {
     return await captureController.captureViewport(targetContents);
   });
 
-  handle('capture:clipboard', async (event, tabId) => {
+  const captureTarget = (event, tabId) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const tabCtrl = getTabControllerForSender(event);
     const tab = tabCtrl ? tabCtrl.getTab(tabId || tabCtrl.activeTabId) : null;
-    const targetContents = (tab && tab.view && !tab.isInternal) ? tab.view.webContents : (win ? win.webContents : null);
-    if (!targetContents) return false;
-    return await captureController.copyToClipboard(targetContents);
-  });
+    return { win, target: tab && tab.view && !tab.isInternal ? tab.view.webContents : win ? win.webContents : null };
+  };
 
-  handle('capture:save', async (event, tabId, defaultName) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    const tabCtrl = getTabControllerForSender(event);
-    if (!win) return false;
-    const tab = tabCtrl ? tabCtrl.getTab(tabId || tabCtrl.activeTabId) : null;
-    const targetContents = (tab && tab.view && !tab.isInternal) ? tab.view.webContents : win.webContents;
-    return await captureController.saveToFile(win, targetContents, defaultName);
+  // Takes the picture that Copy and Save then use. The page is hidden behind the dialog by that time.
+  handle('capture:shot', (event, tabId, full) => captureController.takeShot(captureTarget(event, tabId).target, full === true));
+
+  handle('capture:clipboard', (event, tabId) => captureController.copyToClipboard(captureTarget(event, tabId).target));
+
+  handle('capture:save', (event, tabId, defaultName) => {
+    const { win, target } = captureTarget(event, tabId);
+    return win ? captureController.saveToFile(win, target, defaultName) : false;
   });
 
   // --- Browser Task Manager ---
@@ -829,20 +828,18 @@ function registerIpcHandlers() {
     });
   });
   // --- Session Crash Recovery ---
-  handle('session:get-backup', () => {
-    return storageManager.getSessionBackup();
+  // How many tabs were open when the browser last crashed
+  handle('session:get-backup', (event) => {
+    const tabCtrl = getTabControllerForSender(event);
+    return { count: tabCtrl && !tabCtrl.isPrivate && storageManager.crashedTabs ? storageManager.crashedTabs.length : 0 };
   });
 
   handle('session:restore-backup', (event) => {
     const tabCtrl = getTabControllerForSender(event);
-    const backup = storageManager.getSessionBackup();
-    if (!tabCtrl || !backup || !Array.isArray(backup.tabs) || backup.tabs.length === 0) {
-      return false;
-    }
-    backup.tabs.forEach((t, i) => {
-      tabCtrl.createTab(t.url, { active: i === 0, isPinned: t.isPinned });
-    });
-    return true;
+    if (!tabCtrl || tabCtrl.isPrivate) return false;
+    const tabs = storageManager.takeCrashedTabs();
+    if (tabs.length) tabCtrl.restoreTabs(tabs);
+    return tabs.length > 0;
   });
 
   // --- Global Media Control ---

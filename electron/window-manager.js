@@ -65,11 +65,11 @@ class WindowManager {
       isPrivate
     });
 
-    // Restored tabs are listed at once but load only when opened, so startup stays fast
+    if (!isPrivate) tabController.onBackup = () => this.backupTabs();
     const settings = storageManager.getSettings();
-    const saved = !isPrivate && this.windows.size === 1 && !urls.length && settings.restoreTabsOnStartup ? storageManager.getSession() || [] : [];
+    const saved = !isPrivate && this.windows.size === 1 && !urls.length && settings.restoreTabsOnStartup ? this.savedTabs() : [];
     if (saved.length) {
-      saved.forEach((t, i) => tabController.createTab(t.url, { isPinned: t.isPinned, title: t.title, favicon: t.favicon, active: i === 0, lazy: i !== 0 }));
+      tabController.restoreTabs(saved);
     } else if (urls.length) {
       urls.forEach((url, i) => tabController.createTab(url, { active: i === 0 }));
     } else {
@@ -119,7 +119,9 @@ class WindowManager {
     win.on('close', () => {
       if (isPrivate) return;
       storageManager.saveSettings({ windowBounds: win.getNormalBounds() });
-      if (!this.isQuitting) storageManager.saveSession(tabController.tabs);
+      if (this.isQuitting) return;
+      storageManager.saveSessionItems(tabController.sessionItems());
+      if (this.normalWindows().length < 2) storageManager.saveSessionBackup({ running: false, tabs: [] });
     });
 
     win.on('closed', () => {
@@ -154,8 +156,22 @@ class WindowManager {
   prepareToQuit() {
     if (this.isQuitting) return;
     this.isQuitting = true;
-    const tabs = [...this.windows.values()].filter(w => !w.isPrivate).flatMap(w => w.tabController.tabs);
-    if (tabs.length) storageManager.saveSession(tabs);
+    if (this.normalWindows().length) storageManager.saveSessionItems(this.openTabs());
+    storageManager.saveSessionBackup({ running: false, tabs: [] });
+  }
+
+  normalWindows() { return [...this.windows.values()].filter(w => !w.isPrivate); }
+
+  openTabs() { return this.normalWindows().flatMap(w => w.tabController.sessionItems()); }
+
+  // Kept up to date while running, so a crash or power cut does not lose the tabs
+  backupTabs() {
+    if (!this.isQuitting) storageManager.saveSessionBackup({ running: true, timestamp: Date.now(), tabs: this.openTabs() });
+  }
+
+  savedTabs() {
+    const crashed = storageManager.takeCrashedTabs();
+    return crashed.length ? crashed : storageManager.getSession() || [];
   }
 
   // Links from other apps open in the front window

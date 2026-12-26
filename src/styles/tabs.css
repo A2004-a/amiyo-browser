@@ -327,6 +327,20 @@
   flex-shrink: 0;
 }
 
+.tab-group-name {
+  max-width: 80px;
+  padding: 1px 6px;
+  border: 1px solid var(--tab-group-color, var(--accent));
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
 /* Tab Group Color Indicator along bottom of tabs */
 .browser-tab[data-group-color]::after {
   content: '';
