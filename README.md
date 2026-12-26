@@ -19,14 +19,14 @@
 
 | System | Version | File |
 | --- | --- | --- |
-| **Mac, Apple chip** (M1 or later) | 2.0.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.0.0/AETHER-Browser-2.0.0-mac-arm64.dmg) |
-| **Mac, Intel** | 2.0.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.0.0/AETHER-Browser-2.0.0-mac-x64.dmg) (not yet tested on an Intel Mac) |
+| **Mac, Apple chip** (M1 or later) | 2.1.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.1.0/AETHER-Browser-2.1.0-mac-arm64.dmg) |
+| **Mac, Intel** | 2.1.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.1.0/AETHER-Browser-2.1.0-mac-x64.dmg) (not yet tested on an Intel Mac) |
 | **Windows** (64-bit) | 1.3.0 | [Installer](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-1.3.0-x64.exe) or [portable .zip](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-1.3.0-x64.zip) |
 | **Linux** (64-bit) | 0.1.0 | [AppImage](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.AppImage), [.deb](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.deb) or [.tar.gz](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.tar.gz) |
 | **Android** | 1.3.0 | [Download .apk](https://github.com/A2004-a/amiyo-browser/releases/download/v1.3.0/AETHER-Browser-v1.3.0-Android.apk) |
 | **iPhone and iPad** | Source only | [Setup guide](ios/README.md) |
 
-This page describes version 2.0.0. The older Windows, Linux and Android versions do not have all of these features.
+This page describes version 2.1.0. The older Windows, Linux and Android versions do not have all of these features.
 
 ### Install on a Mac
 
