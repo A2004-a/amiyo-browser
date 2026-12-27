@@ -59,7 +59,13 @@ app.whenReady().then(async()=>{try{
   tc.navigateTab(tc.activeTabId,base+'/');await until(()=>T().title==='Home');
   const n0=require('electron').BrowserWindow.getAllWindows().length;
   const b=await P('(()=>{const r=document.getElementById("p").getBoundingClientRect();return {x:r.x+5,y:r.y+5}})()');
-  const vw=T().view.webContents;for(const type of ['mouseDown','mouseUp'])vw.sendInputEvent({type,x:Math.round(b.x),y:Math.round(b.y),button:'left',clickCount:1});
+  // Chromium ignores clicks until a new page is drawn, which can take a while on a slow computer
+  await until(()=>P('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(performance.getEntriesByName("first-contentful-paint").length>0))))'));
+  const vw=T().view.webContents;
+  for(let i=0;i<3&&require('electron').BrowserWindow.getAllWindows().length===n0;i++){
+    for(const type of ['mouseDown','mouseUp'])vw.sendInputEvent({type,x:Math.round(b.x),y:Math.round(b.y),button:'left',clickCount:1});
+    await until(()=>require('electron').BrowserWindow.getAllWindows().length>n0,1500);
+  }
   ok('popup keeps opener',await until(()=>P('window.gotPop===true')),'wins '+n0+'->'+require('electron').BrowserWindow.getAllWindows().length);
   require('electron').BrowserWindow.getAllWindows().filter(x=>x!==w).forEach(x=>x.close());
   await sleep(1500); // let the "recent click" window lapse
