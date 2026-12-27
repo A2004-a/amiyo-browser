@@ -4,12 +4,15 @@
 
 # AETHER Browser
 
-**A Chromium desktop browser with a built-in ad blocker, 16 search engines, and a direct connection to AI coding tools.**
+**A free, open-source browser with a built-in ad blocker, a code tester and a direct connection to AI coding tools.**
 
+For Mac, Windows, Linux, Android and iPhone.
+
+[![Latest release](https://img.shields.io/github/v/release/A2004-a/amiyo-browser?label=release&color=35D8F2)](https://github.com/A2004-a/amiyo-browser/releases/latest)
 [![CI](https://github.com/A2004-a/amiyo-browser/actions/workflows/ci.yml/badge.svg)](https://github.com/A2004-a/amiyo-browser/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-35D8F2.svg)](LICENSE)
 
-[Download](#download) • [Features](#features) • [AI tools](#connect-ai-tools) • [Shortcuts](#keyboard-shortcuts) • [Build](#build-from-source) • [Privacy](#privacy-and-security)
+[Download](#download) • [Features](#features) • [Code Tester](#test-your-code) • [Local sites](#work-on-a-local-site) • [AI tools](#connect-ai-tools) • [Shortcuts](#keyboard-shortcuts) • [Build](#build-from-source) • [Privacy](#privacy-and-security)
 
 <img src="docs/images/new-tab.png" alt="AETHER Browser showing the new tab page with its search box and shortcuts" width="800" />
 
@@ -26,7 +29,7 @@
 | **Android** 7 or later | [Download .apk](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-android.apk) |
 | **iPhone and iPad** (iOS 15 or later) | [Unsigned .ipa](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-ios-unsigned.ipa), see the [setup guide](ios/README.md) |
 
-These links always give you the [newest release](https://github.com/A2004-a/amiyo-browser/releases/latest). The features below are for Mac, Windows and Linux. The phone apps are simpler.
+These links always give you the [newest release](https://github.com/A2004-a/amiyo-browser/releases/latest). The features below are for Mac, Windows and Linux. The phone apps are simpler. See [what changed](CHANGELOG.md) in each version.
 
 ### Install on a Mac
 
@@ -44,32 +47,72 @@ Needs macOS 13 or later.
 
 ## Features
 
-**Privacy**
-- **AETHER Shields** blocks ads and trackers with EasyList, EasyPrivacy and uBlock Origin lists, which update by themselves.
+### Privacy
+
+- **AETHER Shield** blocks ads and trackers with EasyList, EasyPrivacy and uBlock Origin lists, which update by themselves.
 - **Dangerous site warnings** for known phishing and malware sites, checked on your computer.
 - **Private windows** that erase their cookies and storage when closed.
+- **Saved logins**, encrypted on your computer and filled in only when you ask.
 - **Tor or your own proxy** (SOCKS or HTTP). Tor must already be running on your computer.
 
-**Search**
-- **16 search engines:** Google, Bing, Yahoo, DuckDuckGo, Brave Search, Startpage, Qwant, Mojeek, Swisscows, Kagi, Ecosia, Perplexity, Yandex, Baidu, Naver and Wikipedia. You can add your own too.
-- **Shortcuts in the address bar:** `!w` for Wikipedia, `!yt` for YouTube, `!gh` for GitHub, and more.
+<div align="center">
+<img src="docs/images/shields.png" alt="The AETHER Shield settings, with switches for ad blocking, filter lists and dangerous site warnings" width="720" />
+</div>
 
-**Tabs**
+### Search
+
+- **16 search engines:** Google, Bing, Yahoo, DuckDuckGo, Brave Search, Startpage, Qwant, Mojeek, Swisscows, Kagi, Ecosia, Perplexity, Yandex, Baidu, Naver and Wikipedia. You can also add your own.
+- **Shortcuts in the address bar:** type `!w` to search Wikipedia, `!yt` for YouTube or `!gh` for GitHub. The full list is in **Settings > Search Engine**.
+
+### Tabs
+
 - Tab groups, vertical tabs, tab search and split screen.
+- Your tabs can be restored after a crash.
 - Sleeping tabs free up memory after a time you choose.
 
-**Tools**
+### Tools
+
 - Reader mode, full-page screenshots, picture-in-picture, quick notes and a phone-size view.
-- **Saved logins**, encrypted on your computer and filled in only when you ask.
-- **Chrome extensions** loaded from an unpacked folder. Not every extension works, and the Chrome Web Store cannot install.
+- Downloads you can pause, resume and try again.
 - **AI side panel** to summarise a page or ask about it. It has a simple built-in mode, or you can use Gemini, OpenAI or a local Ollama model.
+- **Chrome extensions** loaded from an unpacked folder. Not every extension works, and you can't install from the Chrome Web Store.
+
+## Test your code
+
+Type `aether://code` in the address bar to open the **Code Tester**. Write HTML, CSS and JavaScript on the left and see the page run on the right as you type.
+
+<div align="center">
+<img src="docs/images/code-tester.png" alt="The Code Tester with HTML code on the left, the running page on the right and console messages below it" width="800" />
+</div>
+
+- Open a single HTML file or a whole folder, or start from a template.
+- Click an error in the console to go to its line.
+- See the page at tablet or phone width.
+
+Your projects are kept in AETHER on this computer. Opening files makes a copy, so use **Save** to download your changes. A project can hold 200 files and 5 MB. For a larger site, show its folder as described next.
+
+## Work on a local site
+
+Type `:3000` in the address bar to open `localhost:3000`. If your server is not running yet, the page opens by itself when it starts.
+
+<div align="center">
+<img src="docs/images/local-site.png" alt="A site running at localhost:3000, with its tabs in a group named Bakery site" width="720" />
+</div>
+
+To show a folder of web files, run this in the [AETHER source folder](#build-from-source):
+
+```bash
+npm run serve -- path/to/folder
+```
+
+Pages reload when you save a file. If port 3000 is in use, the next free one is chosen. Only your computer can open the site, unless you add `--lan`.
 
 ## Connect AI tools
 
 Claude Code, Codex and OpenCode can open pages in AETHER, read them, take screenshots, click and type. This is useful for testing a site while you build it.
 
 <div align="center">
-<img src="docs/images/ai-connections.png" alt="The AI Connections settings page, with a Connect button for Claude Code, Codex and OpenCode" width="720" />
+<img src="docs/images/ai-connections.png" alt="The AI Connections settings, with a Connect button for Claude Code, Codex and OpenCode" width="720" />
 </div>
 
 1. Open **Settings > AI Connections**.
@@ -81,24 +124,6 @@ Then ask it something like:
 > Open localhost:3000 in AETHER, fill in the sign-up form and tell me about any console errors.
 
 This is off by default and works only on your computer. AI tools get their own tabs with separate storage, and can't see your other tabs unless you share one. Read the [full guide](docs/connect-ai-tools.md) before you share a tab you are signed in to.
-
-## Test your code
-
-Type `aether://code` in the address bar to open the **Code Tester**. Write HTML, CSS and JavaScript on the left, or open files or a folder, and see the page run on the right. Click an error in the console to go to its line.
-
-Your projects are kept in AETHER on this computer. Opening files makes a copy, so use **Save** to download your changes. A project can hold 200 files and 5 MB. For a larger site, show its folder as described next.
-
-## Work on a local site
-
-Type `:3000` in the address bar to open `localhost:3000`. If your server is not running yet, the page opens by itself when it starts.
-
-To show a folder of web files, run this in the AETHER source folder:
-
-```bash
-npm run serve -- path/to/folder
-```
-
-Pages reload when you save a file. If port 3000 is in use, the next free one is chosen. Only your computer can open the site, unless you add `--lan`.
 
 ## Keyboard shortcuts
 
@@ -133,6 +158,11 @@ npm install
 npm start
 ```
 
+To build installers into `dist/`, use `npm run dist:mac`, `npm run dist:win` or `npm run dist:linux`. `npm run dist:ios` builds the unsigned iPhone app and needs a Mac with Xcode 16 or later.
+
+<details>
+<summary><strong>Test commands</strong></summary>
+
 | Command | What it does |
 | --- | --- |
 | `npm test` | Unit tests |
@@ -144,12 +174,11 @@ npm start
 | `npm run test:code` | Tests the Code Tester in the real app |
 | `npm run test:local` | Tests sites running on your own computer |
 | `npm run test:android` | Tests the Android home page |
-| `npm run dist:mac` | Builds the Mac installers into `dist/` |
-| `npm run dist:win` | Builds for Windows |
-| `npm run dist:linux` | Builds for Linux |
-| `npm run dist:ios` | Builds the unsigned iPhone app (needs a Mac with Xcode 16 or later) |
 
-### How the code is organised
+</details>
+
+<details>
+<summary><strong>How the code is organised</strong></summary>
 
 | Folder | Contents |
 | --- | --- |
@@ -159,6 +188,8 @@ npm start
 | `tests/` | All tests |
 | `android/`, `ios/` | The mobile versions |
 | `docs/` | The [AI guide](docs/connect-ai-tools.md) and [browser audit](docs/BROWSER_AUDIT.md) |
+
+</details>
 
 ## Privacy and security
 
