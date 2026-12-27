@@ -40,7 +40,7 @@ Needs macOS 13 or later.
 
 - **Windows:** the app is not signed, so SmartScreen may warn you. Click **More info**, then **Run anyway**.
 - **Linux:** on Ubuntu and Debian use the `.deb`. Newer Ubuntu versions can stop the AppImage from starting.
-- **Android:** allow your browser to install apps when Android asks. If you have version 1.3.0 or older, remove it first, because it was signed with a different key. This deletes its notes, so copy the ones you want to keep first.
+- **Android:** allow your browser to install apps when Android asks. If you have an older version, remove it first, because each version is signed with a different key. This deletes its notes, so copy the ones you want to keep first.
 
 ## Features
 
