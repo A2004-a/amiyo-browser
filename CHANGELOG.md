@@ -2,7 +2,7 @@
 
 All notable changes to AETHER Browser will be documented in this file.
 
-## Unreleased
+## 2.2.1 (27 December 2026)
 
 ### Android
 - Fixed a crash when Android rebuilds the screen while AETHER opens, for example after a change of text size.
