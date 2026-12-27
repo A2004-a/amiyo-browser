@@ -8,7 +8,6 @@
 
 For Mac, Windows, Linux, Android and iPhone.
 
-[![Latest release](https://img.shields.io/github/v/release/A2004-a/amiyo-browser?label=release&color=35D8F2)](https://github.com/A2004-a/amiyo-browser/releases/latest)
 [![CI](https://github.com/A2004-a/amiyo-browser/actions/workflows/ci.yml/badge.svg)](https://github.com/A2004-a/amiyo-browser/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-35D8F2.svg)](LICENSE)
 
