@@ -388,6 +388,7 @@ public class MainActivity extends AppCompatActivity {
             "  var h = document.querySelector('h1');" +
             "  return { title: ((h && h.innerText) || document.title || '').trim(), url: location.href, parts: parts };" +
             "})();", result -> {
+                if (webView == null) return; // the screen was closed or rebuilt in the meantime
                 int length = 0;
                 try {
                     JSONArray parts = new JSONObject(result).getJSONArray("parts");
@@ -415,6 +416,10 @@ public class MainActivity extends AppCompatActivity {
 
     /** Asks before a site may use the location, camera or microphone. */
     private void askSite(String origin, String what, Runnable allow, Runnable block) {
+        if (isFinishing() || isDestroyed()) {
+            block.run();
+            return;
+        }
         String host = Uri.parse(origin).getHost();
         new AlertDialog.Builder(this)
             .setTitle(host != null ? host : origin)
@@ -493,6 +498,7 @@ public class MainActivity extends AppCompatActivity {
             webView.onResume();
             webView.resumeTimers();
             webView.post(() -> {
+                if (webView == null) return; // the screen was closed or rebuilt in the meantime
                 webView.requestLayout();
                 webView.invalidate();
                 // Recover any paused video element on resume (fixes black screen / blank video on reopen)
@@ -1769,6 +1775,7 @@ public class MainActivity extends AppCompatActivity {
         super.onConfigurationChanged(newConfig);
         if (webView != null) {
             webView.post(() -> {
+                if (webView == null) return; // the screen was closed or rebuilt in the meantime
                 webView.requestLayout();
                 webView.invalidate();
             });
