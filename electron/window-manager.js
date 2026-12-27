@@ -240,6 +240,12 @@ class WindowManager {
     // A page keeps keyboard focus until the UI takes it
     const tell = (channel, data) => { window.webContents.focus(); window.webContents.send(channel, data); };
 
+    const openOnce = url => {
+      const open = tabs.tabs.find(t => t.url === url);
+      if (open) tabs.switchTab(open.id);
+      else tabs.createTab(url);
+    };
+
     const actions = {
       'new-tab': () => { tabs.createTab(payload.url || 'aether://newtab'); window.webContents.focus(); },
       'new-window': () => this.createWindow(false),
@@ -267,11 +273,8 @@ class WindowManager {
       'open-history': () => tabs.createTab('aether://history'),
       'open-bookmarks': () => tabs.createTab('aether://bookmarks'),
       'open-downloads': () => tabs.createTab('aether://downloads'),
-      'open-settings': () => {
-        const open = tabs.tabs.find(t => t.url === 'aether://settings');
-        if (open) tabs.switchTab(open.id);
-        else tabs.createTab('aether://settings');
-      },
+      'open-settings': () => openOnce('aether://settings'),
+      'open-code-tester': () => openOnce('aether://code'),
       'open-find-in-page': () => tell('trigger-find-in-page'),
       'focus-omnibox': () => tell('trigger-focus-omnibox'),
       'bookmark-current-tab': () => window.webContents.send('trigger-bookmark-current'),

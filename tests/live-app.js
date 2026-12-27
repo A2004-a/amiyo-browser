@@ -6,6 +6,7 @@ if(!process.env.AETHER_DATA_DIR)process.env.AETHER_DATA_DIR=fs.mkdtempSync(path.
 const {app}=require('electron');
 app.commandLine.appendSwitch('use-mock-keychain'); // never touch the real Keychain from a test
 app.setPath('userData',process.env.AETHER_DATA_DIR+'/ud');
+fs.writeFileSync(path.join(process.env.AETHER_DATA_DIR,'settings.json'),JSON.stringify({shieldsOnLocalSites:true})); // the test pages are local
 const t0=Date.now();
 const wm=require(path.join(appdir,'electron/window-manager.js'));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

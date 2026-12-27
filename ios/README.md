@@ -1,47 +1,20 @@
-# 🍏 AETHER Browser for iOS (iPhone & iPad)
+# AETHER Browser for iPhone and iPad
 
-Welcome to **AETHER Browser for iOS**, the mobile companion to AETHER Browser desktop, delivering blazing performance, native WebKit speed, and built-in privacy protection.
+A small browser built on Apple's WebKit, for iOS 15 or later. It has one tab, a search and address bar, and Shields, which blocks known ad and tracker companies.
 
----
+It is not in the App Store. Apple only lets an app run if it is signed, so you sign it with your own Apple account. With a free account it works for 7 days, then you install it again.
 
-## 📲 Installation Options
+## Install the ready-made file
 
-### Option 1: Progressive Web App (Instant Setup — No App Store Needed)
+1. Download [AETHER-Browser-ios-unsigned.ipa](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-ios-unsigned.ipa).
+2. Install it with a tool that signs apps with your account, such as [AltStore](https://altstore.io/) or [Sideloadly](https://sideloadly.io/). These are made by other people, not by AETHER.
 
-You can run AETHER Browser directly on any iPhone or iPad as a standalone full-screen web app:
+## Build it yourself
 
-1. Open Safari on your iPhone or iPad.
-2. Navigate to your hosted AETHER instance or local server (`http://<your-ip>:3000`).
-3. Tap the **Share** button (the square with an arrow pointing up at the bottom of the screen).
-4. Scroll down and tap **Add to Home Screen**.
-5. Tap **Add** in the top-right corner.
-6. Launch **AETHER** directly from your iOS Home Screen — it will run in full-screen standalone mode without Safari address bars!
+You need a Mac with Xcode 16 or later.
 
----
+1. Open `ios/AetherBrowser.xcodeproj`.
+2. Under **Signing & Capabilities**, choose your team and change the bundle identifier to one of your own.
+3. Choose your iPhone and press **Cmd+R**.
 
-### Option 2: Native iOS App (Xcode / AltStore / TestFlight)
-
-The `ios/AetherBrowser` directory contains the native Swift WKWebView application:
-
-1. **Open in Xcode**:
-   ```bash
-   cd ios/AetherBrowser
-   open .
-   ```
-2. **Build and Run**:
-   - Select your connected iPhone or iPad (or iOS Simulator).
-   - Sign with your free Apple Developer ID in **Signing & Capabilities**.
-   - Press **Cmd + R** to install and run.
-
-3. **Sideloading (AltStore / Sideloadly)**:
-   - Archive the app into an `.ipa` file.
-   - Sideload onto any non-jailbroken iOS device using [AltStore](https://altstore.io/) or [Sideloadly](https://sideloadly.io/).
-
----
-
-## 🛡️ iOS Features
-- **Fast WKWebView Engine**: Native iOS rendering with JIT-accelerated JavaScript.
-- **Privacy & Shields**: Pre-configured with DuckDuckGo default anti-tracking search and Sec-GPC headers.
-- **Obsidian Dark Theme**: Pure `#0B0F14` dark palette matching AETHER desktop.
-- **Adaptive Layout**: Optimized for Dynamic Island, Notch, and iPad split-screen multitasking.
-
+To make the unsigned `.ipa`, run `npm run dist:ios` in the main folder.

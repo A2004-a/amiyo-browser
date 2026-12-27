@@ -1,0 +1,25 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		AE7E00000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AetherBrowser.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE7E00000000000000000002 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, ); target = AE7E00000000000000000009; };
+		AE7E00000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (AE7E00000000000000000002, ); path = AetherBrowser; sourceTree = "<group>"; };
+		AE7E00000000000000000004 = {isa = PBXGroup; children = (AE7E00000000000000000003, AE7E00000000000000000005, ); sourceTree = "<group>"; };
+		AE7E00000000000000000005 = {isa = PBXGroup; children = (AE7E00000000000000000001, ); name = Products; sourceTree = "<group>"; };
+		AE7E00000000000000000006 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AE7E00000000000000000007 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AE7E00000000000000000008 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AE7E00000000000000000009 = {isa = PBXNativeTarget; buildConfigurationList = AE7E0000000000000000000A; buildPhases = (AE7E00000000000000000006, AE7E00000000000000000007, AE7E00000000000000000008, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AE7E00000000000000000003, ); name = AetherBrowser; productName = AetherBrowser; productReference = AE7E00000000000000000001; productType = "com.apple.product-type.application"; };
+		AE7E0000000000000000000B = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; }; buildConfigurationList = AE7E0000000000000000000C; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = AE7E00000000000000000004; productRefGroup = AE7E00000000000000000005; projectDirPath = ""; projectRoot = ""; targets = (AE7E00000000000000000009, ); };
+		AE7E0000000000000000000D = {isa = XCBuildConfiguration; name = Debug; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+		AE7E0000000000000000000E = {isa = XCBuildConfiguration; name = Release; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_COMPILATION_MODE = wholemodule; VALIDATE_PRODUCT = YES; }; };
+		AE7E0000000000000000000F = {isa = XCBuildConfiguration; name = Debug; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = AetherBrowser/Info.plist; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; MARKETING_VERSION = 0.0.0; PRODUCT_BUNDLE_IDENTIFIER = com.aether.browser.ios; PRODUCT_NAME = AetherBrowser; }; };
+		AE7E00000000000000000010 = {isa = XCBuildConfiguration; name = Release; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = AetherBrowser/Info.plist; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; MARKETING_VERSION = 0.0.0; PRODUCT_BUNDLE_IDENTIFIER = com.aether.browser.ios; PRODUCT_NAME = AetherBrowser; }; };
+		AE7E0000000000000000000C = {isa = XCConfigurationList; buildConfigurations = (AE7E0000000000000000000D, AE7E0000000000000000000E, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AE7E0000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (AE7E0000000000000000000F, AE7E00000000000000000010, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = AE7E0000000000000000000B;
+}

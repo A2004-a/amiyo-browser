@@ -65,6 +65,8 @@ function run() {
   assert(mainActivityContent.includes('PermissionRequest.RESOURCE_VIDEO_CAPTURE'), 'Missing VIDEO_CAPTURE handling');
   assert(mainActivityContent.includes('PermissionRequest.RESOURCE_AUDIO_CAPTURE'), 'Missing AUDIO_CAPTURE handling');
   assert(mainActivityContent.includes('request.grant('), 'Missing permission grant call');
+  assert(!mainActivityContent.includes('request.grant(request.getResources())'), 'A site must never get everything it asks for');
+  assert((mainActivityContent.match(/askSite\(/g) || []).length >= 3, 'Location, camera and microphone must be asked for per site');
   console.log('    ✔ WebRTC audio/video capture permissions verified');
 
   // [7/10] Test Multi-Window Popups & OAuth Login Support
@@ -96,6 +98,16 @@ function run() {
   assert(indexHtmlContent.includes('function navigateTo(hash)'), 'Missing navigateTo in index.html');
   assert(indexHtmlContent.includes('renderRoute()'), 'navigateTo must call renderRoute');
   assert(mainActivityContent.includes('addJavascriptInterface(new AetherWebBridge(), "AetherAndroid")'), 'Missing AetherAndroid bridge');
+  // Web pages can see the bridge, so only the video buttons may work without the home page check
+  const bridge = mainActivityContent.slice(mainActivityContent.indexOf('class AetherWebBridge'), mainActivityContent.indexOf('private static boolean isHomeUrl'));
+  const open = ['getVersionName', 'getVersionCode', 'isShieldsEnabled', 'triggerNativeFullscreen', 'isManualFullscreenActive', 'isDesktopSiteActive'];
+  for (const part of bridge.split('@JavascriptInterface').slice(1)) {
+    const name = part.match(/public \w+ (\w+)\(/)[1];
+    assert(open.includes(name) || part.includes('onHome'), `${name} must be for the home page only`);
+  }
+  for (const setting of ['setAllowFileAccessFromFileURLs', 'setAllowUniversalAccessFromFileURLs']) assert(mainActivityContent.includes(setting + '(false)'), setting + ' must be off');
+  for (const claim of ['VPN', 'Kyber', 'Quantum']) assert(!mainActivityContent.includes(claim) && !indexHtmlContent.includes(claim), `The app has no ${claim}, so it must not claim one`);
+  assert(indexHtmlContent.includes('crypto.getRandomValues'), 'Passwords need a secure random source');
   console.log('    ✔ Mobile bookmark creation, route switching, and native bridge verified');
 
   console.log('✔ All 10 Mobile Phone Feature Modules Tested & Verified Successfully!\n');

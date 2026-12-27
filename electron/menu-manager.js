@@ -60,6 +60,7 @@ class MenuManager {
           act('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'),
           act('Actual Size', 'zoom-reset', 'CmdOrCtrl+0'), sep,
           { role: 'togglefullscreen' }, sep,
+          act('Code Tester', 'open-code-tester'),
           act('View Source', 'view-source', 'CmdOrCtrl+U'),
           act('Developer Tools', 'toggle-devtools', isMac ? 'Cmd+Alt+I' : 'Ctrl+Shift+I')
         ]

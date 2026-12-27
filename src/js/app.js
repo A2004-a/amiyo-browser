@@ -287,6 +287,8 @@ const App = {
       DownloadManager.render(container);
     } else if (targetUrl === 'aether://settings' || targetUrl === 'amiyo://settings') {
       SettingsManager.render(container);
+    } else if (/^(aether|amiyo):\/\/code\/?$/.test(targetUrl)) {
+      CodeTester.render(container);
     } else if (targetUrl.startsWith('aether://source') || targetUrl.startsWith('amiyo://source')) {
       this.renderPageSource(container, targetUrl);
     } else {
@@ -1723,12 +1725,9 @@ const App = {
     setTimeout(() => {
       const canvas = document.getElementById('share-qr-canvas');
       if (canvas && typeof QRCode !== 'undefined') {
-        QRCode.draw(canvas, cleanUrl, {
-          size: 180,
-          margin: 2,
-          foreground: '#0df2c9',
-          background: '#0a0f1d'
-        });
+        // Dark on white: many phone cameras cannot read a light code on a dark background
+        try { QRCode.draw(canvas, cleanUrl, { size: 220 }); }
+        catch (e) { canvas.replaceWith(Object.assign(document.createElement('p'), { textContent: e.message })); }
       }
     }, 50);
 

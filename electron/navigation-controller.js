@@ -1,5 +1,6 @@
 const storageManager = require('./storage-manager');
 const SearchEngines = require('../src/js/search-engines');
+const localSites = require('./local-sites');
 
 class NavigationController {
   constructor() {
@@ -102,6 +103,8 @@ class NavigationController {
     if (/^about:blank$/i.test(trimmed)) return 'about:blank';
 
     if (this.isDirectUrl(trimmed)) {
+      const local = SearchEngines.localAddress(trimmed);
+      if (local) return `http://${local}`;
       let host = trimmed.split(/[/?#]/)[0];
       host = host.startsWith('[') ? host.replace(/\]:\d+$/, ']') : host.replace(/:\d+$/, '');
       return `${SearchEngines.isLocalHost(host) || /^[\d.]+$/.test(host) ? 'http' : 'https'}://${trimmed}`;
@@ -139,6 +142,12 @@ class NavigationController {
     if (url.startsWith('amiyo://') || url.startsWith('aether://')) {
       return { isSecure: true, type: 'internal', text: 'AETHER Internal' };
     }
+    if (localSites.isTrustedByUser(url)) {
+      return { isSecure: false, type: 'untrusted', text: 'Certificate not checked' };
+    }
+    if (localSites.isOnThisComputer(url)) {
+      return { isSecure: true, type: 'local', text: 'Site on this computer' };
+    }
     if (url.startsWith('https://')) {
       return { isSecure: true, type: 'secure', text: 'Secure Connection' };
     }
@@ -165,7 +174,8 @@ class NavigationController {
       { title: 'History', url: 'aether://history' },
       { title: 'Bookmarks', url: 'aether://bookmarks' },
       { title: 'Downloads', url: 'aether://downloads' },
-      { title: 'Settings', url: 'aether://settings' }
+      { title: 'Settings', url: 'aether://settings' },
+      { title: 'Code Tester', url: 'aether://code' }
     ];
     for (const page of internalPages) {
       if (page.title.toLowerCase().includes(q) || page.url.toLowerCase().includes(q)) {

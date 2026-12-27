@@ -45,6 +45,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -64,6 +65,10 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -71,12 +76,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends AppCompatActivity {
 
     public static final String HOME_URL = "file:///android_asset/www/index.html";
-    public static final String APP_VERSION_NAME = "1.3.0";
-    public static final int APP_VERSION_CODE = 20;
+    public static final String APP_VERSION_NAME = BuildConfig.VERSION_NAME;
+    public static final int APP_VERSION_CODE = BuildConfig.VERSION_CODE;
     public static final String DESKTOP_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
     private WebView webView;
     private EditText urlInput;
@@ -104,12 +110,17 @@ public class MainActivity extends AppCompatActivity {
     private boolean isManualFullscreen = false;
     private int currentTextZoom = 100;
 
-    // AETHER Secure VPN State
-    private boolean isVpnEnabled = false;
-    private String vpnLocation = "Optimal (Fastest)";
+    // True only while AETHER's own home page is open. Web pages can see the bridge object,
+    // so every call that touches app data checks this first.
+    private volatile boolean onHome = false;
+
+    private final AtomicInteger blockedCount = new AtomicInteger();
+    private volatile String readerArticle = "null";
+    private String lastPageTitle = "";
+    private String lastPageUrl = "";
 
     // Brave-Grade Shields Status
-    private boolean shieldsEnabled = true;
+    private volatile boolean shieldsEnabled = true;
 
     // Pending Permissions Callbacks
     private GeolocationPermissions.Callback pendingGeoCallback = null;
@@ -172,6 +183,7 @@ public class MainActivity extends AppCompatActivity {
     public class AetherWebBridge {
         @JavascriptInterface
         public void openDownloads() {
+            if (!onHome) return;
             runOnUiThread(() -> {
                 try {
                     startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
@@ -183,6 +195,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void setSearchEngine(String engine) {
+            if (!onHome) return;
             runOnUiThread(() -> {
                 android.content.SharedPreferences prefs = getSharedPreferences("amiyo_prefs", MODE_PRIVATE);
                 prefs.edit().putString("search_engine", engine).apply();
@@ -191,11 +204,14 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void setShieldsEnabled(boolean enabled) {
+            if (!onHome) return;
             shieldsEnabled = enabled;
+            appPrefs().edit().putBoolean("shields", enabled).apply();
         }
 
         @JavascriptInterface
         public void sharePage(String title, String url) {
+            if (!onHome) return;
             runOnUiThread(() -> {
                 Intent sendIntent = new Intent();
                 sendIntent.setAction(Intent.ACTION_SEND);
@@ -208,11 +224,13 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void showToast(String message) {
+            if (!onHome) return;
             runOnUiThread(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show());
         }
 
         @JavascriptInterface
         public void copyToClipboard(String text) {
+            if (!onHome) return;
             runOnUiThread(() -> {
                 android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (clipboard != null) {
@@ -221,31 +239,6 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, "Copied to clipboard", Toast.LENGTH_SHORT).show();
                 }
             });
-        }
-
-        @JavascriptInterface
-        public boolean isVpnConnected() {
-            return isVpnEnabled;
-        }
-
-        @JavascriptInterface
-        public String getVpnNode() {
-            return vpnLocation != null ? vpnLocation : "US East";
-        }
-
-        @JavascriptInterface
-        public void toggleVpn() {
-            runOnUiThread(MainActivity.this::toggleMobileVpn);
-        }
-
-        @JavascriptInterface
-        public void openInternal(String page) {
-            runOnUiThread(() -> openInternalPage(page));
-        }
-
-        @JavascriptInterface
-        public void loadUrl(String url) {
-            runOnUiThread(() -> loadTarget(url));
         }
 
         @JavascriptInterface
@@ -258,11 +251,52 @@ public class MainActivity extends AppCompatActivity {
             return APP_VERSION_CODE;
         }
 
+        /** Saved lists for the home page: "history" or "bookmarks". */
         @JavascriptInterface
-        public void checkForUpdates() {
-            runOnUiThread(MainActivity.this::showUpdateDialog);
+        public String getList(String name) {
+            return onHome && isListName(name) ? readList(name).toString() : "[]";
         }
 
+        @JavascriptInterface
+        public void setList(String name, String json) {
+            if (!onHome || !isListName(name)) return;
+            try {
+                writeList(name, new JSONArray(json));
+            } catch (JSONException ignored) {}
+        }
+
+        @JavascriptInterface
+        public int getBlockedCount() {
+            return onHome ? blockedCount.get() : 0;
+        }
+
+        @JavascriptInterface
+        public boolean isShieldsEnabled() {
+            return shieldsEnabled;
+        }
+
+        /** The page that was open before the home page, as {title, url}. */
+        @JavascriptInterface
+        public String getLastPage() {
+            if (!onHome || lastPageUrl.isEmpty()) return "null";
+            try {
+                return new JSONObject().put("title", lastPageTitle).put("url", lastPageUrl).toString();
+            } catch (JSONException e) {
+                return "null";
+            }
+        }
+
+        @JavascriptInterface
+        public String getReaderArticle() {
+            return onHome ? readerArticle : "null";
+        }
+
+        @JavascriptInterface
+        public void clearBrowsingData() {
+            if (onHome) runOnUiThread(MainActivity.this::clearBrowsingData);
+        }
+
+        // The three calls below are used by the video buttons on web pages
         @JavascriptInterface
         public void triggerNativeFullscreen() {
             MainActivity.this.triggerNativeFullscreen();
@@ -279,6 +313,118 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private static boolean isHomeUrl(String url) {
+        return url != null && (url.equals(HOME_URL) || url.startsWith(HOME_URL + "?") || url.startsWith(HOME_URL + "#"));
+    }
+
+    private SharedPreferences appPrefs() {
+        return getSharedPreferences("aether_app_prefs", MODE_PRIVATE);
+    }
+
+    private static boolean isListName(String name) {
+        return "history".equals(name) || "bookmarks".equals(name);
+    }
+
+    private JSONArray readList(String name) {
+        try {
+            return new JSONArray(appPrefs().getString("list_" + name, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    private void writeList(String name, JSONArray list) {
+        appPrefs().edit().putString("list_" + name, list.toString()).apply();
+    }
+
+    /** Puts a page at the top of a list and removes its older entry. */
+    private void addToList(String name, String title, String url, int max) {
+        try {
+            JSONArray out = new JSONArray();
+            out.put(new JSONObject().put("title", title).put("url", url).put("time", System.currentTimeMillis()));
+            JSONArray old = readList(name);
+            for (int i = 0; i < old.length() && out.length() < max; i++) {
+                JSONObject item = old.optJSONObject(i);
+                if (item != null && !url.equals(item.optString("url"))) out.put(item);
+            }
+            writeList(name, out);
+        } catch (JSONException ignored) {}
+    }
+
+    private boolean isIncognitoTab() {
+        return activeTabIndex >= 0 && activeTabIndex < tabs.size() && tabs.get(activeTabIndex).isIncognito;
+    }
+
+    private void clearBrowsingData() {
+        writeList("history", new JSONArray());
+        CookieManager.getInstance().removeAllCookies(null);
+        CookieManager.getInstance().flush();
+        webView.clearCache(true);
+        // Site storage only: the home page keeps notes and settings in its own storage
+        WebStorage.getInstance().getOrigins(origins -> {
+            if (origins == null) return;
+            for (Object origin : origins.keySet()) {
+                if (!String.valueOf(origin).startsWith("file:")) WebStorage.getInstance().deleteOrigin(String.valueOf(origin));
+            }
+        });
+    }
+
+    /** Reads the article out of the open page and shows it on the reader page. */
+    private void openReader() {
+        String url = webView.getUrl();
+        if (url == null || !url.startsWith("http")) {
+            Toast.makeText(this, "Open an article first, then choose Reader Mode", Toast.LENGTH_LONG).show();
+            return;
+        }
+        webView.evaluateJavascript(
+            "(function() {" +
+            "  var size = function(e) { return (e.innerText || '').length; };" +
+            "  var root = Array.prototype.slice.call(document.querySelectorAll('article, main, [role=main]'))" +
+            "    .sort(function(a, b) { return size(b) - size(a); })[0] || document.body;" +
+            "  var parts = Array.prototype.slice.call(root.querySelectorAll('p, h2, h3, blockquote, li, pre'))" +
+            "    .filter(function(e) { return !e.closest('nav, header, footer, aside, form') && !(e.parentElement && e.parentElement.closest('p, blockquote, li, pre')); })" +
+            "    .map(function(e) { return { tag: e.tagName.toLowerCase(), text: (e.innerText || '').trim() }; })" +
+            "    .filter(function(e) { return e.text; }).slice(0, 2000);" +
+            "  var h = document.querySelector('h1');" +
+            "  return { title: ((h && h.innerText) || document.title || '').trim(), url: location.href, parts: parts };" +
+            "})();", result -> {
+                int length = 0;
+                try {
+                    JSONArray parts = new JSONObject(result).getJSONArray("parts");
+                    for (int i = 0; i < parts.length(); i++) length += parts.getJSONObject(i).getString("text").length();
+                } catch (JSONException ignored) {}
+                if (length < 200) {
+                    Toast.makeText(this, "No article found on this page", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                readerArticle = result;
+                webView.loadUrl(HOME_URL + "#reader");
+            });
+    }
+
+    /** Grants only the camera or microphone, whichever the site asked for. */
+    private static void grantCapture(PermissionRequest request) {
+        List<String> allowed = new ArrayList<>();
+        for (String resource : request.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) || PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                allowed.add(resource);
+            }
+        }
+        request.grant(allowed.toArray(new String[0]));
+    }
+
+    /** Asks before a site may use the location, camera or microphone. */
+    private void askSite(String origin, String what, Runnable allow, Runnable block) {
+        String host = Uri.parse(origin).getHost();
+        new AlertDialog.Builder(this)
+            .setTitle(host != null ? host : origin)
+            .setMessage("This site wants to use your " + what + ".")
+            .setPositiveButton("Allow", (dialog, which) -> allow.run())
+            .setNegativeButton("Block", (dialog, which) -> block.run())
+            .setOnCancelListener(dialog -> block.run())
+            .show();
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -293,7 +439,6 @@ public class MainActivity extends AppCompatActivity {
         if (savedInstanceState != null) {
             activeTabIndex = savedInstanceState.getInt("active_tab_index", 0);
             isDesktopSite = savedInstanceState.getBoolean("desktop_site", false);
-            isVpnEnabled = savedInstanceState.getBoolean("vpn_enabled", false);
             ArrayList<String> tabTitles = savedInstanceState.getStringArrayList("tab_titles");
             ArrayList<String> tabUrls = savedInstanceState.getStringArrayList("tab_urls");
             ArrayList<String> tabIncognitos = savedInstanceState.getStringArrayList("tab_incognitos");
@@ -314,6 +459,9 @@ public class MainActivity extends AppCompatActivity {
             tabs.add(new TabItem("New Tab", HOME_URL, false));
             activeTabIndex = 0;
         }
+
+        shieldsEnabled = appPrefs().getBoolean("shields", true);
+        blockedCount.set(appPrefs().getInt("blocked_count", 0));
 
         initViews();
         setupWebView();
@@ -362,6 +510,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        appPrefs().edit().putInt("blocked_count", blockedCount.get()).apply();
         if (webView != null) {
             webView.onPause();
             webView.pauseTimers();
@@ -389,7 +538,6 @@ public class MainActivity extends AppCompatActivity {
         super.onSaveInstanceState(outState);
         outState.putInt("active_tab_index", activeTabIndex);
         outState.putBoolean("desktop_site", isDesktopSite);
-        outState.putBoolean("vpn_enabled", isVpnEnabled);
         ArrayList<String> tabTitles = new ArrayList<>();
         ArrayList<String> tabUrls = new ArrayList<>();
         ArrayList<String> tabIncognitos = new ArrayList<>();
@@ -447,10 +595,10 @@ public class MainActivity extends AppCompatActivity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
-        settings.setAllowContentAccess(true);
-        settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
+        settings.setAllowFileAccess(false); // the home page is an asset and does not need this
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
@@ -460,7 +608,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setSupportMultipleWindows(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setGeolocationEnabled(true);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
         // High-Performance Caching & Smooth Scrolling
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -587,8 +735,9 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                askSite(origin, "location", () -> {
+                    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                         callback.invoke(origin, true, true);
                     } else {
                         pendingGeoOrigin = origin;
@@ -598,9 +747,7 @@ public class MainActivity extends AppCompatActivity {
                             android.Manifest.permission.ACCESS_COARSE_LOCATION
                         }, PERMISSION_REQUEST_LOCATION);
                     }
-                } else {
-                    callback.invoke(origin, true, true);
-                }
+                }, () -> callback.invoke(origin, false, false));
             }
 
             @Override
@@ -612,28 +759,34 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
-                    List<String> neededPermissions = new ArrayList<>();
-                    for (String resource : request.getResources()) {
-                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                                checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                                neededPermissions.add(android.Manifest.permission.CAMERA);
-                            }
-                        } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                                neededPermissions.add(android.Manifest.permission.RECORD_AUDIO);
-                            }
+                    List<String> resources = Arrays.asList(request.getResources());
+                    boolean camera = resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                    boolean mic = resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                    if (!camera && !mic) {
+                        // Playing protected video needs no phone permission; anything else is refused
+                        if (resources.contains(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) {
+                            request.grant(new String[] { PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID });
+                        } else {
+                            request.deny();
                         }
+                        return;
                     }
-                    if (neededPermissions.isEmpty()) {
-                        request.grant(request.getResources());
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        pendingWebPermissionRequest = request;
-                        requestPermissions(neededPermissions.toArray(new String[0]), PERMISSION_REQUEST_CAMERA_MIC);
-                    } else {
-                        request.grant(request.getResources());
-                    }
+                    String what = camera && mic ? "camera and microphone" : camera ? "camera" : "microphone";
+                    askSite(request.getOrigin().toString(), what, () -> {
+                        List<String> needed = new ArrayList<>();
+                        if (camera && checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                            needed.add(android.Manifest.permission.CAMERA);
+                        }
+                        if (mic && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            needed.add(android.Manifest.permission.RECORD_AUDIO);
+                        }
+                        if (needed.isEmpty()) {
+                            grantCapture(request);
+                        } else {
+                            pendingWebPermissionRequest = request;
+                            requestPermissions(needed.toArray(new String[0]), PERMISSION_REQUEST_CAMERA_MIC);
+                        }
+                    }, request::deny);
                 });
             }
 
@@ -648,6 +801,7 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                onHome = isHomeUrl(url);
                 updateOmnibox(url);
                 updateNavButtons();
                 if (activeTabIndex >= 0 && activeTabIndex < tabs.size()) {
@@ -672,6 +826,11 @@ public class MainActivity extends AppCompatActivity {
                     cur.url = url;
                     String pageTitle = view.getTitle();
                     cur.title = (pageTitle != null && !pageTitle.isEmpty()) ? pageTitle : "AETHER";
+                    if (!cur.isIncognito && url != null && url.startsWith("http")) {
+                        lastPageTitle = cur.title;
+                        lastPageUrl = url;
+                        addToList("history", cur.title, url, 500);
+                    }
                 }
 
                 if (isDesktopSite) {
@@ -689,6 +848,9 @@ public class MainActivity extends AppCompatActivity {
                 String host = uri != null ? uri.getHost() : null;
                 String urlStr = uri != null ? uri.toString() : "";
 
+                // Runs before the new page does, so a web page never starts with the home page's access
+                if (request.isForMainFrame() && urlStr.startsWith("http")) onHome = false;
+
                 // NEVER block video / audio streaming segments or manifest files (prevents black screen on YouTube/media)
                 if (host != null && (
                     host.contains("googlevideo.com") ||
@@ -703,7 +865,8 @@ public class MainActivity extends AppCompatActivity {
                     return super.shouldInterceptRequest(view, request);
                 }
 
-                if (shieldsEnabled && host != null && isAdOrTracker(host)) {
+                if (shieldsEnabled && host != null && !request.isForMainFrame() && isAdOrTracker(host)) {
+                    blockedCount.incrementAndGet();
                     String mime = "text/plain";
                     String path = uri.getPath() != null ? uri.getPath().toLowerCase(Locale.ROOT) : "";
                     if (path.endsWith(".js") || urlStr.contains(".js?")) mime = "application/javascript";
@@ -717,7 +880,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
-                if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("file://")) {
+                if (url.startsWith("http://") || url.startsWith("https://") || isHomeUrl(url)) {
                     return false;
                 }
                 if (url.equals("content://downloads/all_downloads") || url.startsWith("aether://downloads") || url.startsWith("amiyo://downloads")) {
@@ -763,8 +926,7 @@ public class MainActivity extends AppCompatActivity {
                             "<div style='font-size:52px;margin-bottom:16px;'>📡</div>" +
                             "<h2 style='font-size:22px;margin-bottom:8px;font-weight:700;'>You're Offline or Site Unreachable</h2>" +
                             "<p style='color:#94a3b8;font-size:14px;max-width:320px;line-height:1.5;margin-bottom:24px;'>AETHER could not connect to this site. Check your mobile data or Wi-Fi connection.</p>" +
-                            "<button onclick='location.reload()' style='background:#38bdf8;color:#0f172a;border:none;border-radius:24px;padding:12px 28px;font-size:14px;font-weight:bold;cursor:pointer;'>Retry Connection</button>" +
-                            "<br><a href='file:///android_asset/www/index.html' style='color:#94a3b8;font-size:13px;margin-top:20px;text-decoration:none;'>Return to New Tab</a>" +
+                            "<a href=\"" + TextUtils.htmlEncode(failingUrl) + "\" style='text-decoration:none;background:#38bdf8;color:#0f172a;border:none;border-radius:24px;padding:12px 28px;font-size:14px;font-weight:bold;cursor:pointer;'>Try again</a>" +
                             "</body></html>";
                         view.loadDataWithBaseURL(null, errorHtml, "text/html", "UTF-8", null);
                     }
@@ -777,11 +939,16 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimeType,
                     long contentLength) {
+                onHome = isHomeUrl(webView.getUrl()); // a download does not leave the open page
+                if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                    Toast.makeText(MainActivity.this, "This kind of download is not supported yet", Toast.LENGTH_LONG).show();
+                    return;
+                }
                 try {
                     DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
                     request.setMimeType(mimeType);
                     String cookies = CookieManager.getInstance().getCookie(url);
-                    request.addRequestHeader("cookie", cookies);
+                    if (cookies != null) request.addRequestHeader("cookie", cookies);
                     request.addRequestHeader("User-Agent", userAgent);
                     request.setDescription("Downloading file...");
                     String filename = URLUtil.guessFileName(url, contentDisposition, mimeType);
@@ -864,11 +1031,14 @@ public class MainActivity extends AppCompatActivity {
         btnNavReload.setOnClickListener(v -> webView.reload());
 
         btnNavBookmark.setOnClickListener(v -> {
-            String title = webView.getTitle() != null ? webView.getTitle() : "Bookmark";
-            String url = webView.getUrl() != null ? webView.getUrl() : "";
+            String url = webView.getUrl();
+            if (url == null || !url.startsWith("http")) {
+                Toast.makeText(this, "Open a page to bookmark it", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String title = webView.getTitle() != null && !webView.getTitle().isEmpty() ? webView.getTitle() : url;
+            addToList("bookmarks", title, url, 2000);
             Toast.makeText(this, "⭐ Bookmarked: " + title, Toast.LENGTH_SHORT).show();
-            // Record bookmark into web storage if available
-            webView.evaluateJavascript("if (typeof addBookmarkItem === 'function') { addBookmarkItem('" + title.replace("'", "\\'") + "', '" + url.replace("'", "\\'") + "'); }", null);
         });
 
         btnTabCount.setOnClickListener(v -> showTabSwitcher());
@@ -1334,9 +1504,9 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Direct URL or Search query
-        if (input.startsWith("http://") || input.startsWith("https://") || input.startsWith("file://")) {
+        if (input.startsWith("http://") || input.startsWith("https://") || isHomeUrl(input)) {
             webView.loadUrl(input);
-        } else if (input.contains(".") && !input.contains(" ")) {
+        } else if (input.contains(".") && !input.contains(" ") && !input.contains("://")) {
             webView.loadUrl("https://" + input);
         } else {
             android.content.SharedPreferences prefs = getSharedPreferences("amiyo_prefs", MODE_PRIVATE);
@@ -1370,7 +1540,7 @@ public class MainActivity extends AppCompatActivity {
     private void openInternalPage(String page) {
         String targetHash = "#" + page;
         String curUrl = webView.getUrl();
-        if (curUrl != null && curUrl.startsWith("file:///android_asset/www/index.html")) {
+        if (curUrl != null && isHomeUrl(curUrl)) {
             webView.evaluateJavascript("if (typeof navigateTo === 'function') { navigateTo('" + targetHash + "'); } else { location.hash = '" + targetHash + "'; }", null);
         } else {
             webView.loadUrl(HOME_URL + targetHash);
@@ -1425,13 +1595,12 @@ public class MainActivity extends AppCompatActivity {
         popup.getMenu().add(0, 1, 0, "New tab");
         popup.getMenu().add(0, 2, 1, "New Incognito tab");
         popup.getMenu().add(0, 14, 2, "💡 AETHER Notes (+)");
-        popup.getMenu().add(0, 15, 3, "✨ AETHER AI Assistant");
-        popup.getMenu().add(0, 13, 4, isVpnEnabled ? "🛡️ AETHER VPN: Connected (" + vpnLocation + ")" : "🛡️ AETHER VPN: Disconnected");
-        popup.getMenu().add(0, 16, 5, "🔐 Passwords Vault");
-        popup.getMenu().add(0, 6, 6, "📱 Share & QR Code...");
-        popup.getMenu().add(0, 19, 7, "📖 Reader Mode");
-        popup.getMenu().add(0, 20, 8, "⚡ Command Palette...");
-        popup.getMenu().add(0, 17, 9, "⚡ Network Diagnostics");
+        popup.getMenu().add(0, 6, 3, "Share...");
+        popup.getMenu().add(0, 16, 4, "📱 QR code for this page");
+        popup.getMenu().add(0, 19, 5, "📖 Reader Mode");
+        popup.getMenu().add(0, 20, 6, "⚡ Command Palette...");
+        popup.getMenu().add(0, 13, 7, "🔐 Password generator");
+        popup.getMenu().add(0, 17, 7, "📶 Connection test");
         popup.getMenu().add(0, 3, 8, "History");
         popup.getMenu().add(0, 4, 9, "Downloads");
         popup.getMenu().add(0, 5, 10, "Bookmarks");
@@ -1441,7 +1610,7 @@ public class MainActivity extends AppCompatActivity {
         popup.getMenu().add(0, 11, 14, "Zoom out (-)");
         popup.getMenu().add(0, 12, 15, "Reset zoom (" + currentTextZoom + "%)");
         popup.getMenu().add(0, 9, 16, "Settings");
-        popup.getMenu().add(0, 18, 17, "🚀 About & Updates (v" + APP_VERSION_NAME + ")");
+        popup.getMenu().add(0, 18, 17, "About & Updates (v" + APP_VERSION_NAME + ")");
 
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
@@ -1454,23 +1623,20 @@ public class MainActivity extends AppCompatActivity {
                 case 14:
                     openInternalPage("notes");
                     return true;
-                case 15:
-                    openInternalPage("ai");
-                    return true;
                 case 16:
-                    openInternalPage("passwords");
+                    openInternalPage("share");
                     return true;
                 case 17:
                     openInternalPage("diagnostics");
                     return true;
                 case 19:
-                    openInternalPage("reader");
+                    openReader();
                     return true;
                 case 20:
-                    webView.evaluateJavascript("if(typeof openCommandPaletteModal === 'function') openCommandPaletteModal(); else location.hash = '#palette';", null);
+                    openInternalPage("palette");
                     return true;
                 case 18:
-                    showUpdateDialog();
+                    openInternalPage("settings");
                     return true;
                 case 3:
                     openInternalPage("history");
@@ -1498,7 +1664,7 @@ public class MainActivity extends AppCompatActivity {
                     toggleDesktopSite();
                     return true;
                 case 13:
-                    toggleMobileVpn();
+                    openInternalPage("passwords");
                     return true;
                 case 10:
                     zoomIn();
@@ -1519,31 +1685,6 @@ public class MainActivity extends AppCompatActivity {
         popup.show();
     }
 
-    private void showUpdateDialog() {
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("🚀 AETHER Browser v" + APP_VERSION_NAME)
-            .setMessage("Version Code: " + APP_VERSION_CODE + " (Official Update)\n\n" +
-                        "✨ Installed Features:\n" +
-                        "• 🎨 Obsidian & Cyberpunk Cyan Dark Tab Switcher Dialog\n" +
-                        "• 💡 AETHER Notes with + Multi-Note & Checklists\n" +
-                        "• 👁️ Hide & Unhide Features (AETHER Notes, Shortcuts, Quick Strip, Shields)\n" +
-                        "• 🛡️ AETHER Secure VPN (32 Enterprise Superpowers)\n" +
-                        "• ✨ AETHER Intelligence AI Assistant\n" +
-                        "• 🔐 Passwords Vault & Cryptographic Generator\n" +
-                        "• 📱 High-Contrast QR Code Share Sheet\n" +
-                        "• ⚡ Real-Time Network Diagnostics\n" +
-                        "• 🛡️ Shields Ad & Tracker Blocker Active\n\n" +
-                        "Your browser is running the updated release!")
-            .setPositiveButton("Check Releases", (dialog, which) -> {
-                loadTarget("https://github.com/A2004-a/amiyo-browser/releases");
-            })
-            .setNeutralButton("Direct APK", (dialog, which) -> {
-                loadTarget("https://github.com/A2004-a/amiyo-browser/releases/download/v1.3.0/AETHER-Browser-v1.3.0-Android.apk");
-            })
-            .setNegativeButton("Close", null)
-            .show();
-    }
-
     private void shareCurrentPage() {
         String url = webView.getUrl();
         if (url != null && !url.startsWith("file://")) {
@@ -1553,7 +1694,7 @@ public class MainActivity extends AppCompatActivity {
             sendIntent.setType("text/plain");
             startActivity(Intent.createChooser(sendIntent, "Share link via"));
         } else {
-            Toast.makeText(this, "AETHER Browser — Explore Without Limits", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Open a page to share it", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1631,15 +1772,6 @@ public class MainActivity extends AppCompatActivity {
                 webView.requestLayout();
                 webView.invalidate();
             });
-        }
-    }
-
-    private void toggleMobileVpn() {
-        isVpnEnabled = !isVpnEnabled;
-        if (isVpnEnabled) {
-            Toast.makeText(this, "🛡️ AETHER VPN Connected (" + vpnLocation + ")\nVirtual IP Assigned & DNS Encrypted", Toast.LENGTH_LONG).show();
-        } else {
-            Toast.makeText(this, "AETHER VPN Disconnected", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2061,7 +2193,8 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERMISSION_REQUEST_LOCATION) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            boolean granted = false; // approximate location alone is enough
+            for (int result : grantResults) granted |= result == PackageManager.PERMISSION_GRANTED;
             if (pendingGeoCallback != null && pendingGeoOrigin != null) {
                 pendingGeoCallback.invoke(pendingGeoOrigin, granted, true);
                 pendingGeoCallback = null;
@@ -2069,9 +2202,10 @@ public class MainActivity extends AppCompatActivity {
             }
         } else if (requestCode == PERMISSION_REQUEST_CAMERA_MIC) {
             if (pendingWebPermissionRequest != null) {
-                boolean hasGranted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                boolean hasGranted = grantResults.length > 0;
+                for (int result : grantResults) hasGranted &= result == PackageManager.PERMISSION_GRANTED;
                 if (hasGranted) {
-                    pendingWebPermissionRequest.grant(pendingWebPermissionRequest.getResources());
+                    grantCapture(pendingWebPermissionRequest);
                 } else {
                     pendingWebPermissionRequest.deny();
                 }

@@ -1,6 +1,6 @@
 /**
  * AETHER Browser — Ultra-compact, dependency-free QR Code Generator
- * Generates ISO/IEC 18004 compliant QR codes (Versions 1-10, Byte Mode, Error Correction L/M)
+ * Generates ISO/IEC 18004 compliant QR codes (Versions 1-20, Byte Mode, Error Correction M, L above version 10)
  * Can render directly to HTML5 Canvas or generate inline SVG strings.
  */
 
@@ -61,213 +61,138 @@
     return msg.slice(data.length);
   }
 
-  // Version specs: [dataBytes, ecBytes, numBlocks] (Level M)
-  const VERSION_SPECS = [
-    null,
-    { data: 16, ec: 10, blocks: 1 },  // v1: 21x21
-    { data: 28, ec: 16, blocks: 1 },  // v2: 25x25
-    { data: 44, ec: 26, blocks: 1 },  // v3: 29x29
-    { data: 64, ec: 18, blocks: 2 },  // v4: 33x33
-    { data: 86, ec: 24, blocks: 2 },  // v5: 37x37
-    { data: 108, ec: 16, blocks: 4 }, // v6: 41x41
-    { data: 124, ec: 18, blocks: 4 }, // v7: 45x45
-    { data: 154, ec: 22, blocks: 4 }, // v8: 49x49
-    { data: 182, ec: 22, blocks: 5 }, // v9: 53x53
-    { data: 216, ec: 26, blocks: 5 }  // v10: 57x57
+  // Total codewords, error correction per block, blocks. Level M up to version 10, level L above for long addresses.
+  const SPECS = [null,
+    [26, 10, 1], [44, 16, 1], [70, 26, 1], [100, 18, 2], [134, 24, 2], [172, 16, 4], [196, 18, 4], [242, 22, 4], [292, 22, 5], [346, 26, 5],
+    [404, 20, 4], [466, 24, 4], [532, 26, 4], [581, 30, 4], [655, 22, 6], [733, 24, 6], [815, 28, 6], [901, 30, 6], [991, 28, 7], [1085, 28, 8]
   ];
+  const dataSize = v => SPECS[v][0] - SPECS[v][1] * SPECS[v][2];
+  const countBits = v => (v < 10 ? 8 : 16);
 
-  function getBestVersion(text) {
-    const len = new TextEncoder().encode(text).length;
-    for (let v = 1; v <= 10; v++) {
-      const spec = VERSION_SPECS[v];
-      // Byte mode overhead: 4 bits mode + 8 bits count + data
-      const capacity = spec.data - 2;
-      if (len <= capacity) return v;
+  function getBestVersion(length) {
+    for (let v = 1; v < SPECS.length; v++) {
+      if (4 + countBits(v) + length * 8 <= dataSize(v) * 8) return v;
     }
-    return 10;
+    throw new Error('This address is too long for a QR code.');
   }
 
-  function encodeData(text, version) {
-    const bytes = new TextEncoder().encode(text);
-    const spec = VERSION_SPECS[version];
+  function encodeData(bytes, version) {
     const bits = [];
-
-    function pushBits(val, len) {
-      for (let i = len - 1; i >= 0; i--) {
-        bits.push((val >> i) & 1);
-      }
-    }
-
-    // Mode indicator: 0100 (Byte mode)
-    pushBits(4, 4);
-    // Character count indicator (8 bits for v1-9)
-    pushBits(bytes.length, version < 10 ? 8 : 16);
-    // Data bytes
-    for (const b of bytes) {
-      pushBits(b, 8);
-    }
-    // Terminator (up to 4 zeroes)
-    const totalDataBits = spec.data * 8;
-    const termLen = Math.min(4, totalDataBits - bits.length);
-    pushBits(0, termLen);
-
-    // Byte align
-    while (bits.length % 8 !== 0) bits.push(0);
-
-    // Convert bits to byte array
-    const dataBytes = [];
-    for (let i = 0; i < bits.length; i += 8) {
-      let byte = 0;
-      for (let j = 0; j < 8; j++) {
-        byte = (byte << 1) | bits[i + j];
-      }
-      dataBytes.push(byte);
-    }
-
-    // Pad bytes
-    const pad = [0xec, 0x11];
-    let padIdx = 0;
-    while (dataBytes.length < spec.data) {
-      dataBytes.push(pad[padIdx % 2]);
-      padIdx++;
-    }
-
-    return new Uint8Array(dataBytes);
+    const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    push(4, 4); // byte mode
+    push(bytes.length, countBits(version));
+    bytes.forEach(b => push(b, 8));
+    const total = dataSize(version) * 8;
+    push(0, Math.min(4, total - bits.length));
+    while (bits.length % 8) bits.push(0);
+    for (let pad = 0xec; bits.length < total; pad ^= 0xec ^ 0x11) push(pad, 8);
+    const out = new Uint8Array(total / 8);
+    bits.forEach((bit, i) => { out[i >> 3] |= bit << (7 - (i & 7)); });
+    return out;
   }
 
-  function buildMatrix(version, dataBytes) {
-    const spec = VERSION_SPECS[version];
+  // Splits the data into blocks (shorter ones first), adds error correction and interleaves
+  function interleave(data, version) {
+    const [total, ecLen, count] = SPECS[version];
+    const shortBlocks = count - total % count;
+    const shortLen = Math.floor(total / count) - ecLen;
+    const blocks = [];
+    for (let b = 0, at = 0; b < count; b++) {
+      const len = shortLen + (b < shortBlocks ? 0 : 1);
+      const part = data.slice(at, at += len);
+      blocks.push({ part, ec: calcEC(part, ecLen) });
+    }
+    const out = [];
+    for (let i = 0; i <= shortLen; i++) blocks.forEach(b => { if (i < b.part.length) out.push(b.part[i]); });
+    for (let i = 0; i < ecLen; i++) blocks.forEach(b => out.push(b.ec[i]));
+    return out;
+  }
+
+  function buildMatrix(version, stream) {
     const size = version * 4 + 17;
-    const matrix = Array.from({ length: size }, () => new Array(size).fill(null));
-    const isReserved = Array.from({ length: size }, () => new Array(size).fill(false));
+    const matrix = Array.from({ length: size }, () => new Array(size).fill(0));
+    const reserved = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (r, c, val) => {
+      if (r < 0 || r >= size || c < 0 || c >= size) return;
+      matrix[r][c] = val ? 1 : 0;
+      reserved[r][c] = true;
+    };
 
-    function setModule(r, c, val, reserved = true) {
-      if (r >= 0 && r < size && c >= 0 && c < size) {
-        matrix[r][c] = val ? 1 : 0;
-        if (reserved) isReserved[r][c] = true;
+    // Timing lines, then the three corner squares with their white edge
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [r, c] of [[3, 3], [3, size - 4], [size - 4, 3]]) {
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+        const ring = Math.max(Math.abs(x), Math.abs(y));
+        set(r + y, c + x, ring !== 2 && ring !== 4);
       }
     }
 
-    // 1. Finder patterns (7x7) + separators
-    function drawFinder(r, c) {
-      for (let dr = -1; dr <= 7; dr++) {
-        for (let dc = -1; dc <= 7; dc++) {
-          const row = r + dr;
-          const col = c + dc;
-          if (row < 0 || row >= size || col < 0 || col >= size) continue;
-          if (dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6) {
-            const isBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
-            const isInner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
-            setModule(row, col, isBorder || isInner);
-          } else {
-            setModule(row, col, false);
-          }
+    // Alignment squares
+    if (version > 1) {
+      const n = Math.floor(version / 7) + 2;
+      const step = Math.ceil((version * 4 + 4) / (n * 2 - 2)) * 2;
+      const at = [6];
+      for (let i = n - 2; i >= 0; i--) at.push(size - 7 - i * step);
+      at.forEach((r, i) => at.forEach((c, j) => {
+        if ((i === 0 && j === 0) || (i === 0 && j === n - 1) || (i === n - 1 && j === 0)) return;
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) set(r + y, c + x, Math.max(Math.abs(x), Math.abs(y)) !== 1);
+      }));
+    }
+
+    // Format (error correction level and mask 0), written twice
+    const level = version <= 10 ? 0 : 1; // M = 0, L = 1
+    let rem = level << 3;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537);
+    const format = ((level << 13) | rem) ^ 0x5412;
+    const fbit = i => (format >> i) & 1;
+    for (let i = 0; i <= 5; i++) set(i, 8, fbit(i));
+    set(7, 8, fbit(6)); set(8, 8, fbit(7)); set(8, 7, fbit(8));
+    for (let i = 9; i < 15; i++) set(8, 14 - i, fbit(i));
+    for (let i = 0; i < 8; i++) set(8, size - 1 - i, fbit(i));
+    for (let i = 8; i < 15; i++) set(size - 15 + i, 8, fbit(i));
+    set(size - 8, 8, 1);
+
+    // Version number, needed from version 7
+    if (version >= 7) {
+      let v = version;
+      for (let i = 0; i < 12; i++) v = (v << 1) ^ ((v >> 11) * 0x1f25);
+      const info = (version << 12) | v;
+      for (let i = 0; i < 18; i++) {
+        const a = size - 11 + i % 3, b = Math.floor(i / 3), bit = (info >> i) & 1;
+        set(a, b, bit); set(b, a, bit);
+      }
+    }
+
+    // Data, zigzag from the bottom right, with mask 0
+    let at = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      const upward = ((right + 1) & 2) === 0;
+      for (let i = 0; i < size; i++) {
+        const row = upward ? size - 1 - i : i;
+        for (const col of [right, right - 1]) {
+          if (reserved[row][col]) continue;
+          const bit = at < stream.length * 8 ? (stream[at >> 3] >> (7 - (at & 7))) & 1 : 0;
+          at++;
+          matrix[row][col] = bit ^ ((row + col) % 2 === 0 ? 1 : 0);
         }
       }
     }
-
-    drawFinder(0, 0);
-    drawFinder(0, size - 7);
-    drawFinder(size - 7, 0);
-
-    // 2. Timing patterns
-    for (let i = 8; i < size - 8; i++) {
-      setModule(6, i, i % 2 === 0);
-      setModule(i, 6, i % 2 === 0);
-    }
-
-    // 3. Dark module
-    setModule(size - 8, 8, true);
-
-    // 4. Reserve format info areas
-    for (let i = 0; i < 9; i++) {
-      isReserved[8][i] = true;
-      isReserved[i][8] = true;
-      isReserved[size - 1 - i][8] = true;
-      isReserved[8][size - 1 - i] = true;
-    }
-
-    // 5. Interleave data & EC
-    const blockSize = Math.floor(spec.data / spec.blocks);
-    const ecPerBlock = spec.ec;
-    const blocksData = [];
-    const blocksEC = [];
-
-    for (let b = 0; b < spec.blocks; b++) {
-      const bData = dataBytes.slice(b * blockSize, (b + 1) * blockSize);
-      blocksData.push(bData);
-      blocksEC.push(calcEC(bData, ecPerBlock));
-    }
-
-    const finalStream = [];
-    for (let i = 0; i < blockSize; i++) {
-      for (let b = 0; b < spec.blocks; b++) {
-        finalStream.push(blocksData[b][i]);
-      }
-    }
-    for (let i = 0; i < ecPerBlock; i++) {
-      for (let b = 0; b < spec.blocks; b++) {
-        finalStream.push(blocksEC[b][i]);
-      }
-    }
-
-    // 6. Place data bits
-    let streamBits = [];
-    for (const byte of finalStream) {
-      for (let b = 7; b >= 0; b--) {
-        streamBits.push((byte >> b) & 1);
-      }
-    }
-
-    let bitIdx = 0;
-    let upward = true;
-    for (let right = size - 1; right > 0; right -= 2) {
-      if (right === 6) right--; // Skip vertical timing column
-      const cols = [right, right - 1];
-      const rows = upward
-        ? Array.from({ length: size }, (_, i) => size - 1 - i)
-        : Array.from({ length: size }, (_, i) => i);
-
-      for (const row of rows) {
-        for (const col of cols) {
-          if (!isReserved[row][col]) {
-            const bit = bitIdx < streamBits.length ? streamBits[bitIdx++] : 0;
-            // Apply mask 0: (row + col) % 2 === 0
-            const mask = (row + col) % 2 === 0;
-            matrix[row][col] = (bit ^ (mask ? 1 : 0)) ? 1 : 0;
-          }
-        }
-      }
-      upward = !upward;
-    }
-
-    // 7. Write format info (Mask 0, Level M => 0x4b43 ^ mask)
-    // 15-bit format info for Level M + Mask 0 with BCH (15,5) = 101010000010010
-    const fmtBits = [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0];
-    for (let i = 0; i < 6; i++) matrix[8][i] = fmtBits[i];
-    matrix[8][7] = fmtBits[6];
-    matrix[8][8] = fmtBits[7];
-    matrix[7][8] = fmtBits[8];
-    for (let i = 0; i < 6; i++) matrix[5 - i][8] = fmtBits[9 + i];
-
-    for (let i = 0; i < 7; i++) matrix[size - 1 - i][8] = fmtBits[i];
-    for (let i = 0; i < 8; i++) matrix[8][size - 8 + i] = fmtBits[7 + i];
-
     return matrix;
   }
 
   return {
     generateMatrix(text) {
-      const version = getBestVersion(text);
-      const data = encodeData(text, version);
-      return buildMatrix(version, data);
+      const bytes = Array.from(new TextEncoder().encode(text));
+      const version = getBestVersion(bytes.length);
+      return buildMatrix(version, interleave(encodeData(bytes, version), version));
     },
 
     draw(canvas, text, options = {}) {
       if (!canvas) return;
       const matrix = this.generateMatrix(text);
       const size = matrix.length;
-      const margin = options.margin !== undefined ? options.margin : 2;
+      const margin = options.margin !== undefined ? options.margin : 4; // scanners need this white edge
       const totalModules = size + margin * 2;
       const cellSize = options.cellSize || Math.max(4, Math.floor((options.size || 200) / totalModules));
       const canvasSize = totalModules * cellSize;

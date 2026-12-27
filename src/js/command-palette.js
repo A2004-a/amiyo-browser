@@ -23,6 +23,7 @@ const CommandPalette = {
       { id: 'history', title: 'Open History Vault', category: 'Navigation', icon: '🕒', shortcut: 'Ctrl+H', run: () => IpcClient.createTab('aether://history') },
       { id: 'downloads', title: 'Open Downloads Manager', category: 'Navigation', icon: '📥', shortcut: 'Ctrl+J', run: () => IpcClient.createTab('aether://downloads') },
       { id: 'settings', title: 'Open Browser Settings', category: 'Navigation', icon: '⚙️', run: () => IpcClient.createTab('aether://settings') },
+      { id: 'code-tester', title: 'Open Code Tester (Try HTML, CSS and JavaScript)', category: 'Tools', icon: '🧪', run: () => IpcClient.createTab('aether://code') },
       { id: 'web-capture', title: 'AETHER Prism Web Capture (Screenshot)', category: 'Tools', icon: '📸', shortcut: 'Ctrl+Shift+S', run: () => App.openWebCapture() },
       { id: 'split-screen', title: 'Toggle Split Screen Dual View', category: 'View', icon: '🪟', run: () => App.toggleSplitScreen() },
       { id: 'device-mode', title: 'Toggle Mobile / Desktop Site (Device View)', category: 'View', icon: '📱', shortcut: 'Ctrl+Shift+M', run: () => App.toggleDeviceMode() },

@@ -1,6 +1,6 @@
 {
   "name": "aether-browser",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "AETHER Browser — Explore Without Limits. Modern, fast, and secure desktop web browser built with Electron and Chromium",
   "main": "main.js",
   "scripts": {
@@ -11,11 +11,15 @@
     "test:connect": "electron tests/live-connect.js",
     "test:features": "electron tests/live-features.js",
     "test:restore": "node tests/live-restore.js",
+    "test:local": "electron tests/live-local.js",
+    "test:code": "electron tests/live-code.js",
+    "test:android": "electron tests/live-android-home.js",
     "test:integration": "node tests/integration.test.js",
-    "server:test": "node scripts/test-server.js",
+    "serve": "node scripts/serve.js",
     "dist:win": "electron-builder --win --x64",
     "dist:mac": "electron-builder --mac dmg --arm64 --x64",
     "dist:linux": "electron-builder --linux AppImage deb tar.gz --x64",
+    "dist:ios": "sh scripts/build-ios.sh",
     "dist:all": "electron-builder -mwl",
     "pack:win": "electron-builder --win --dir --x64",
     "build:portable": "node scripts/build-portable-windows.js"
@@ -67,14 +71,15 @@
           ]
         }
       ],
-      "artifactName": "AETHER-Browser-Setup-${version}-x64.${ext}"
+      "artifactName": "AETHER-Browser-windows-x64.${ext}"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "AETHER Browser"
+      "shortcutName": "AETHER Browser",
+      "artifactName": "AETHER-Browser-windows-x64-setup.${ext}"
     },
     "mac": {
       "icon": "assets/branding/icon.icns",
@@ -85,17 +90,10 @@
             "arm64",
             "x64"
           ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
         }
       ],
       "category": "public.app-category.productivity",
-      "artifactName": "AETHER-Browser-${version}-mac-${arch}.${ext}",
+      "artifactName": "AETHER-Browser-mac-${arch}.${ext}",
       "identity": "-",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
@@ -154,7 +152,7 @@
       ],
       "category": "Network;WebBrowser;",
       "maintainer": "AETHER Browser <A2004-a@users.noreply.github.com>",
-      "artifactName": "AETHER-Browser-${version}-linux-${arch}.${ext}"
+      "artifactName": "AETHER-Browser-linux-x64.${ext}"
     },
     "files": [
       "main.js",

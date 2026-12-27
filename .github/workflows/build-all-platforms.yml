@@ -1,175 +1,204 @@
-name: Build Multi-Platform (Windows, Mac, Linux, Android)
+name: Build and release
 
+# Every push to main builds and starts the app on each system.
+# To publish: create a draft release named like v2.2.0, then run this by hand with that tag.
 on:
   push:
     branches: [ main ]
-  # Not started by a new tag: it would overwrite installers uploaded to a release by hand.
-  # To add these builds to a release, run this workflow manually and choose its tag.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release or draft to attach the files to (leave empty to only build)
+        required: false
+        default: ''
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag }}
 
 jobs:
-  build-desktop:
-    name: Build Desktop (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: win
-            args: "--win --x64"
-            artifact-name: AETHER-Browser-Windows-x64
-          - os: macos-15-intel
-            target: mac
-            args: "--mac"
-            artifact-name: AETHER-Browser-macOS
-          - os: ubuntu-latest
-            target: linux
-            args: "--linux --x64"
-            artifact-name: AETHER-Browser-Linux-x64
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run unit tests
-        run: npm test
-
-      - name: Install system dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libarchive-tools fakeroot dpkg rpm || true
-          sudo apt-get install -y libfuse2 || sudo apt-get install -y libfuse2t64 || true
-
-      - name: Build Desktop Package
-        run: npx --yes electron-builder ${{ matrix.args }} --publish never
-
-      - name: Upload Desktop Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact-name }}
-          path: |
-            dist/*.exe
-            dist/*.zip
-            dist/*.dmg
-            dist/*.AppImage
-            dist/*.deb
-            dist/*.tar.gz
-          if-no-files-found: ignore
-
-      - name: Release Desktop Assets
-        if: startsWith(github.ref, 'refs/tags/v') # only when run manually on a version tag
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: "AETHER Browser ${{ github.ref_name }}"
-          draft: false
-          prerelease: false
-          files: |
-            dist/*.exe
-            dist/*.zip
-            dist/*.dmg
-            dist/*.AppImage
-            dist/*.deb
-            dist/*.tar.gz
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  build-android:
-    name: Build Android APK
+  check:
+    name: Check version
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - name: The tag must match the app version
+        run: test -z "$TAG" || test "$TAG" = "v$(node -p "require('./package.json').version")"
 
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Setup Gradle 8.5
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.5'
-
-      - name: Make Gradle Wrapper Executable
-        run: chmod +x android/gradlew
-
-      - name: Build Android APK with Gradle
+  windows:
+    name: Windows
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Test browsing in the real app
+        run: npm run test:live
+      - name: Test the Code Tester
+        run: npm run test:code
+      - run: npm run dist:win -- --publish never
+      - name: Start the packaged app
+        run: node scripts/smoke-test.js "dist/win-unpacked/AETHER Browser.exe"
+      - name: Install it and start the installed app
+        shell: pwsh
         run: |
-          cd android
-          ./gradlew assembleRelease --stacktrace --no-daemon || ./gradlew assembleDebug --stacktrace --no-daemon || gradle assembleRelease --stacktrace || gradle assembleDebug --stacktrace
-
-      - name: Prepare APK for Release
-        run: |
-          mkdir -p output-apk
-          find android/app/build/outputs/apk/ -name "*.apk" -exec cp {} output-apk/AETHER-Browser-v0.1.0-Android.apk \;
-          ls -lh output-apk/
-
-      - name: Upload Android Artifact
-        uses: actions/upload-artifact@v4
+          Start-Process -Wait "dist/AETHER-Browser-windows-x64-setup.exe" -ArgumentList "/S"
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "AETHER Browser.exe" | Select-Object -First 1
+          if (-not $app) { throw "The installer did not install the app" }
+          Get-Process "AETHER Browser" -ErrorAction SilentlyContinue | Stop-Process -Force
+          node scripts/smoke-test.js $app.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
         with:
-          name: AETHER-Browser-Android-APK
-          path: output-apk/AETHER-Browser-v0.1.0-Android.apk
+          name: release-windows
           if-no-files-found: error
+          path: |
+            dist/AETHER-Browser-windows-x64-setup.exe
+            dist/AETHER-Browser-windows-x64.zip
 
-      - name: Release Android APK
-        if: startsWith(github.ref, 'refs/tags/v') # only when run manually on a version tag
-        uses: softprops/action-gh-release@v2
+  linux:
+    name: Linux
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Allow the Chromium sandbox for the unpacked copy
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Test browsing in the real app
+        run: xvfb-run -a npm run test:live
+      - name: Test the Code Tester and local sites
+        run: |
+          xvfb-run -a npm run test:code
+          xvfb-run -a npm run test:local
+      - run: npm run dist:linux -- --publish never
+      - name: Install the .deb and start it
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1 # as on a normal Ubuntu
+          sudo apt-get update -qq
+          sudo apt-get install -y ./dist/AETHER-Browser-linux-x64.deb
+          xvfb-run -a node scripts/smoke-test.js "$(readlink -f "$(command -v aether-browser)")"
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          draft: false
-          prerelease: false
-          files: output-apk/AETHER-Browser-v0.1.0-Android.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: release-linux
+          if-no-files-found: error
+          path: |
+            dist/AETHER-Browser-linux-x64.AppImage
+            dist/AETHER-Browser-linux-x64.deb
+            dist/AETHER-Browser-linux-x64.tar.gz
 
-  build-ios:
-    name: Package iOS IPA & Assets
+  mac:
+    name: Mac
+    needs: check
+    runs-on: macos-15-intel # Apple chip machines are often unavailable; this builds for both chips
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac -- --publish never
+      - name: Check both installers and start the Intel app
+        run: |
+          cd dist
+          for arch in arm64 x64; do
+            file="AETHER-Browser-mac-$arch.dmg"
+            hdiutil verify "$file"
+            mkdir "mnt-$arch"
+            hdiutil attach -nobrowse -readonly -mountpoint "mnt-$arch" "$file"
+            codesign --verify --deep --strict "mnt-$arch/AETHER Browser.app"
+          done
+          node ../scripts/smoke-test.js "mnt-x64/AETHER Browser.app/Contents/MacOS/AETHER Browser"
+          for arch in arm64 x64; do hdiutil detach "mnt-$arch" -force; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mac
+          if-no-files-found: error
+          path: |
+            dist/AETHER-Browser-mac-arm64.dmg
+            dist/AETHER-Browser-mac-x64.dmg
+
+  android:
+    name: Android
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Build the app
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          else
+            echo "::warning::No signing key is set, so this file will not install over an older version."
+          fi
+          cd android
+          sh ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/AETHER-Browser-android.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify --verbose ../dist/AETHER-Browser-android.apk
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install and start it on an Android phone emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: sh scripts/test-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots-android, path: dist/*.png, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: release-android, path: dist/AETHER-Browser-android.apk, if-no-files-found: error }
+
+  ios:
+    name: iPhone and iPad
+    needs: check
     runs-on: macos-15-intel
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - name: Build the unsigned app
+        run: sh scripts/build-ios.sh
+      - name: Start it on an iPhone simulator
+        run: sh scripts/test-ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots-ios, path: dist/*.png, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: release-ios, path: dist/AETHER-Browser-ios-unsigned.ipa, if-no-files-found: error }
 
-      - name: Package iOS IPA
-        run: |
-          mkdir -p output-ios/Payload
-          cp -r ios/AetherBrowser output-ios/Payload/AetherBrowser.app 2>/dev/null || true
-          cd output-ios
-          zip -r AETHER-Browser-v0.1.0-iOS.ipa Payload
-          ls -lh AETHER-Browser-v0.1.0-iOS.ipa
-
-      - name: Upload iOS IPA Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: AETHER-Browser-iOS-IPA
-          path: output-ios/AETHER-Browser-v0.1.0-iOS.ipa
-          if-no-files-found: ignore
-
-      - name: Release iOS IPA
-        if: startsWith(github.ref, 'refs/tags/v') # only when run manually on a version tag
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          draft: false
-          prerelease: false
-          files: output-ios/AETHER-Browser-v0.1.0-iOS.ipa
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-
+  publish:
+    name: Attach the files to the release
+    if: inputs.tag != ''
+    needs: [windows, linux, mac, android, ios] # nothing is published unless every system passed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: release-*, merge-multiple: true, path: files }
+      - run: |
+          cd files
+          sha256sum AETHER-Browser-* | tee SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 9
+          gh release upload "$TAG" AETHER-Browser-* SHA256SUMS.txt --clobber

@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="AETHER Browser">
   <meta name="theme-color" content="#0B0F14">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' amiyo: aether: data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http: blob:; font-src 'self' data:; connect-src 'self' https:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' amiyo: aether: data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http: blob:; font-src 'self' data:; connect-src 'self' https:; frame-src http://127.0.0.1:*;">
   <title>AETHER Browser — Explore Without Limits</title>
   <link rel="icon" type="image/svg+xml" href="assets/icons/logo.svg">
   <link rel="shortcut icon" href="assets/branding/icon.png">
@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="styles/settings.css">
   <link rel="stylesheet" href="styles/ai-panel.css">
   <link rel="stylesheet" href="styles/keep-notes.css">
+  <link rel="stylesheet" href="styles/code-tester.css">
 </head>
 <body>
   <div id="app">
@@ -788,6 +789,9 @@
   <script src="js/keyboard-shortcuts.js"></script>
   <script src="js/command-palette.js"></script>
   <script src="js/keep-notes.js"></script>
+  <script src="js/code-editor.js"></script>
+  <script src="js/code-projects.js"></script>
+  <script src="js/code-tester.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -2,6 +2,47 @@
 
 All notable changes to AETHER Browser will be documented in this file.
 
+## 2.2.0 (27 December 2026)
+
+### All systems
+- Windows, Linux and Android get a new version for the first time since 1.3.0 or earlier, and all systems now share one version number.
+- Download links always lead to the newest release.
+- Each system's app is started and checked before a release is published.
+
+### Mac, Windows and Linux
+- **Fixed: QR codes could not be scanned.** They now can, also for long addresses.
+- The download page in Settings pointed to version 0.1.0.
+
+### Sites on your own computer
+- **Opens by itself.** If nothing is running at a localhost address, AETHER waits and opens the page once your server starts.
+- **Self-made certificates.** You can open a local `https://` site after a clear warning. This never applies to sites on the internet.
+- `:3000`, `::1`, `myserver:8080` and `myserver/` open the address. They used to be sent to your search engine.
+- Shields leaves your own localhost pages unchanged. There is a switch for this in Settings.
+- Typing `http://` for a local site that needs `https://`, or the reverse, now offers the right one.
+- **New local server:** `npm run serve -- folder` shows a folder and reloads the page when a file changes. It also accepts one HTML file.
+
+### Code Tester
+- **Try HTML, CSS and JavaScript in AETHER.** Open `aether://code`, the View menu or the apps menu on the new tab page. Write code or open files, and the page runs beside it as you type.
+- **Several files.** A project can hold pages, styles, scripts, data and images. Open files or a whole folder of up to 5 MB, and save everything as one HTML file.
+- **Projects** are kept on your computer. Start from an empty page or one of three templates.
+- **An editor made for code:** colours, automatic indents, closing brackets and tags, comments with one shortcut, and find and replace.
+- A console shows messages and errors. Click an error to go to its line. You can also type JavaScript there.
+- Preview at tablet or phone width, open the page in its own tab, and drag the panels to the size you like.
+- Your code runs apart from the browser. An endless loop does not freeze AETHER and can be stopped.
+
+### Android
+- **Removed: the VPN.** It only showed "Connected" and never protected any traffic. If you relied on it, use a real VPN app.
+- **Removed: the AI assistant and the saved password list.** Both showed made-up content.
+- **Now real:** Reader Mode, the QR code, the connection test, the blocked ads counter, bookmarks, history and the update check.
+- **Security:** websites can no longer use the app's internal functions, and must ask before using your location, camera or microphone.
+- Generated passwords now use a secure random source. **Replace passwords you made with an older version.**
+- "Clear Browsing Data" now also clears cookies and cached files.
+
+### iPhone and iPad
+- **A real app file.** Earlier `.ipa` files held only source code and could not be installed.
+- Shields now block 35 ad and tracker companies and can be turned off.
+- Fixed the empty screen at start, links that open a new window, and pages that fail to load without a message.
+
 ## 2.1.0 (26 December 2026)
 
 ### Added

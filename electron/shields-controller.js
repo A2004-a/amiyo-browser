@@ -5,7 +5,7 @@
  */
 
 const storageManager = require('./storage-manager');
-const { isLocalHost } = require('../src/js/search-engines');
+const { isLocalHost, isLoopback } = require('../src/js/search-engines');
 const filterLists = require('./filter-lists');
 
 // "shop.example.co.uk" -> "example.co.uk". Good enough to tell own files from third parties.
@@ -30,6 +30,7 @@ class ShieldsController {
     this.blockCnameCloaking = true;
     this.httpsUpgrades = true;
     this.httpsOnly = false;
+    this.shieldsOnLocalSites = false;
     this.youtubeAdSkip = true;
     this.doNotTrack = true;
     this.httpAllowed = new Set(); // hosts that do not support HTTPS
@@ -551,7 +552,7 @@ class ShieldsController {
     if (!updates || typeof updates !== 'object') return;
     if (updates.shieldsEnabled !== undefined) this.enabled = !!updates.shieldsEnabled;
     if (updates.shieldsMode) this.mode = updates.shieldsMode === 'aggressive' ? 'aggressive' : 'standard';
-    for (const key of ['stripTrackingParams', 'antiFingerprinting', 'deAmpEnabled', 'blockCookieBanners', 'httpsUpgrades', 'httpsOnly', 'youtubeAdSkip', 'doNotTrack']) {
+    for (const key of ['stripTrackingParams', 'antiFingerprinting', 'deAmpEnabled', 'blockCookieBanners', 'httpsUpgrades', 'httpsOnly', 'shieldsOnLocalSites', 'youtubeAdSkip', 'doNotTrack']) {
       if (updates[key] !== undefined) this[key] = !!updates[key];
     }
     if (Array.isArray(updates.blockedScriptsDomains)) {
@@ -579,6 +580,11 @@ class ShieldsController {
     if (!domain) return false;
     const cleanDomain = domain.toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0];
     return this.whitelist.has(cleanDomain);
+  }
+
+  /** A site you run on this computer is shown exactly as you made it, unless you ask for Shields there too. */
+  isOwnSite(url) {
+    return !this.shieldsOnLocalSites && isLoopback(hostOf(url));
   }
 
   /**
@@ -1052,7 +1058,8 @@ class ShieldsController {
     const isPage = resourceType === 'mainFrame';
     const wc = details.webContents;
     const top = isPage ? url : ((wc && !wc.isDestroyed() && wc.getURL()) || details.referrer);
-    if (top && this.whitelist.size && this.isSiteWhitelisted(hostOf(top))) return {};
+    if (!isPage && String(top).startsWith('file:') && details.frame && this.isOwnSite(details.frame.url)) return {}; // the Code Tester's preview
+    if (top && (this.isOwnSite(top) || (this.whitelist.size && this.isSiteWhitelisted(hostOf(top))))) return {};
 
     if (isPage && (details.method || 'GET') === 'GET') {
       if (this.deAmpEnabled && (url.includes('/amp/') || url.includes('.ampproject.org'))) {
@@ -1105,7 +1112,7 @@ class ShieldsController {
         if (scripts && details.resourceType === 'mainFrame' && this.scriptBlockDomains.has(hostOf(details.url))) {
           headers['Content-Security-Policy'] = [...(headers['Content-Security-Policy'] || []), "script-src 'none'"];
         }
-        if (strict && top && !this.isSiteWhitelisted(hostOf(top)) && baseDomain(hostOf(top)) !== baseDomain(hostOf(details.url))) {
+        if (strict && top && !this.isOwnSite(top) && !this.isSiteWhitelisted(hostOf(top)) && baseDomain(hostOf(top)) !== baseDomain(hostOf(details.url))) {
           for (const name of Object.keys(headers)) if (name.toLowerCase() === 'set-cookie') delete headers[name];
         }
         callback({ responseHeaders: headers });

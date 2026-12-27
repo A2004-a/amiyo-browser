@@ -436,6 +436,17 @@ const SettingsManager = {
 
             <div class="settings-card">
               <div class="settings-card-info">
+                <span class="settings-card-title">Shields on localhost</span>
+                <span class="settings-card-desc">Off: sites you run on this computer are shown exactly as you made them. Turn it on to see what Shields does to your site.</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="setting-local-shields" ${s.shieldsOnLocalSites ? 'checked' : ''} />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="settings-card">
+              <div class="settings-card-info">
                 <span class="settings-card-title">HTTPS-Only Mode</span>
                 <span class="settings-card-desc">Always use secure encrypted connections and warn before loading insecure HTTP sites.</span>
               </div>
@@ -671,99 +682,38 @@ const SettingsManager = {
             <h4 style="margin:16px 0 10px;font-size:14px;color:var(--text-primary);font-weight:600;">AETHER for your other devices</h4>
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;">
               
-              <!-- Windows -->
-              <div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:20px;">🪟</span>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Windows (x64)</div>
-                    <div style="font-size:11px;color:var(--text-secondary);">Windows 10 / 11</div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;margin-top:4px;">
-                  <button class="btn btn-sm btn-primary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-0.1.0-x64.zip')" style="font-size:11px;padding:6px 10px;flex:1;">⬇️ Portable</button>
-                  <button class="btn btn-sm btn-secondary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-0.1.0-x64.exe')" style="font-size:11px;padding:6px 10px;flex:1;">Setup.exe</button>
-                </div>
-              </div>
-
-              <!-- Linux -->
-              <div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:20px;">🐧</span>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Linux (x64)</div>
-                    <div style="font-size:11px;color:var(--text-secondary);">Ubuntu, Debian, Fedora</div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;margin-top:4px;">
-                  <button class="btn btn-sm btn-primary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.AppImage')" style="font-size:11px;padding:6px 10px;flex:1;">AppImage</button>
-                  <button class="btn btn-sm btn-secondary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.deb')" style="font-size:11px;padding:6px 10px;flex:1;">.deb</button>
-                </div>
-              </div>
-
-              <!-- macOS -->
-              <div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:20px;">🍎</span>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);">macOS (Universal)</div>
-                    <div style="font-size:11px;color:var(--text-secondary);">Apple Silicon &amp; Intel</div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;margin-top:4px;">
-                  <button class="btn btn-sm btn-primary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-mac-universal.dmg')" style="font-size:11px;padding:6px 10px;flex:1;">DMG</button>
-                  <button class="btn btn-sm btn-secondary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-mac-universal.zip')" style="font-size:11px;padding:6px 10px;flex:1;">.zip</button>
-                </div>
-              </div>
-
-              <!-- Android -->
-              <div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:20px;">🤖</span>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Android APK (v1.3.0 - Latest)</div>
-                    <div style="font-size:11px;color:var(--text-secondary);">Android 7.0 to 14+ • Interactive Timeline, Obsidian Theme, Cinema Zoom &amp; Fast Tabs</div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;margin-top:4px;">
-                  <button class="btn btn-sm btn-primary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v1.3.0/AETHER-Browser-v1.3.0-Android.apk')" style="font-size:11px;padding:6px 10px;flex:1;">⬇️ Download v1.3.0</button>
-                  <button class="btn btn-sm btn-secondary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-v0.1.0-Android.apk')" style="font-size:11px;padding:6px 10px;flex:1;">Direct Link</button>
-                </div>
-              </div>
-
-              <!-- iOS -->
-              <div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:20px;">🍏</span>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);">iOS (iPhone &amp; iPad)</div>
-                    <div style="font-size:11px;color:var(--text-secondary);">iOS 15.0+ · IPA &amp; PWA</div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;margin-top:4px;">
-                  <button class="btn btn-sm btn-primary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-v0.1.0-iOS.ipa')" style="font-size:11px;padding:6px 10px;flex:1;">⬇️ IPA</button>
-                  <button class="btn btn-sm btn-secondary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/tree/main/ios')" style="font-size:11px;padding:6px 10px;flex:1;">📱 Guide</button>
-                </div>
-              </div>
-
-              <!-- All Platforms Release Hub -->
-              <div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:20px;">📦</span>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);">GitHub Release Hub</div>
-                    <div style="font-size:11px;color:var(--text-secondary);">All Assets, Hashes &amp; Notes</div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;margin-top:4px;">
-                  <button class="btn btn-sm btn-secondary" onclick="IpcClient.navigateTab(State.activeTabId, 'https://github.com/A2004-a/amiyo-browser/releases/tag/v0.1.0')" style="font-size:11px;padding:6px 10px;width:100%;">📦 View All Downloads</button>
-                </div>
-              </div>
-
+              ${this.downloadCards()}
             </div>
           </div>
         `;
     }
+  },
+
+  // These addresses always lead to the newest release, so they never go out of date
+  downloadCards() {
+    const repo = 'https://github.com/A2004-a/amiyo-browser';
+    const file = name => `${repo}/releases/latest/download/AETHER-Browser-${name}`;
+    const systems = [
+      ['🍎', 'Mac', 'macOS 13 or later', [['Apple chip', file('mac-arm64.dmg')], ['Intel', file('mac-x64.dmg')]]],
+      ['🪟', 'Windows', 'Windows 10 or 11, 64-bit', [['Installer', file('windows-x64-setup.exe')], ['.zip', file('windows-x64.zip')]]],
+      ['🐧', 'Linux', '64-bit', [['.deb', file('linux-x64.deb')], ['AppImage', file('linux-x64.AppImage')]]],
+      ['🤖', 'Android', 'Android 7 or later', [['.apk', file('android.apk')]]],
+      ['📱', 'iPhone and iPad', 'iOS 15 or later. You sign it yourself.', [['.ipa', file('ios-unsigned.ipa')], ['Guide', `${repo}/blob/main/ios/README.md`]]],
+      ['📦', 'All files', 'Release notes and checksums', [['Open release', `${repo}/releases/latest`]]]
+    ];
+    return systems.map(([icon, name, note, links]) => `
+              <div style="background:var(--bg-tertiary);border:1px solid var(--border-subtle);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="font-size:20px;">${icon}</span>
+                  <div>
+                    <div style="font-size:13px;font-weight:700;color:var(--text-primary);">${name}</div>
+                    <div style="font-size:11px;color:var(--text-secondary);">${note}</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;margin-top:auto;">
+                  ${links.map(([label, url], i) => `<button class="btn btn-sm ${i ? 'btn-secondary' : 'btn-primary'}" onclick="IpcClient.navigateTab(State.activeTabId, '${url}')" style="font-size:11px;padding:6px 10px;flex:1;">${label}</button>`).join('')}
+                </div>
+              </div>`).join('');
   },
 
   attachSectionListeners(pane) {
@@ -1159,6 +1109,13 @@ const SettingsManager = {
     if (popupsToggle) {
       popupsToggle.addEventListener('change', async (e) => {
         State.settings = await IpcClient.saveSettings({ blockPopups: e.target.checked });
+      });
+    }
+
+    const localShieldsToggle = pane.querySelector('#setting-local-shields');
+    if (localShieldsToggle) {
+      localShieldsToggle.addEventListener('change', async (e) => {
+        State.settings = await IpcClient.saveSettings({ shieldsOnLocalSites: e.target.checked });
       });
     }
 

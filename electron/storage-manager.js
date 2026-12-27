@@ -55,6 +55,7 @@ class StorageManager {
       shieldsMode: 'standard',
       httpsUpgrades: true,
       httpsOnly: false,
+      shieldsOnLocalSites: false,
       blockWebRtcLeak: true,
       permMedia: 'ask',
       permGeo: 'ask',

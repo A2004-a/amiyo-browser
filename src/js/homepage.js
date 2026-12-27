@@ -75,6 +75,10 @@ const Homepage = {
                 <div class="app-icon" style="background:#121B2B;color:#34a853;">📥</div>
                 <span>Downloads</span>
               </div>
+              <div class="app-item" data-action="code">
+                <div class="app-icon" style="background:#121B2B;color:#35D8F2;">🧪</div>
+                <span>Code Tester</span>
+              </div>
               <div class="app-item" data-action="settings">
                 <div class="app-icon" style="background:#121B2B;color:#DCE3EB;">⚙️</div>
                 <span>Settings</span>
@@ -354,6 +358,7 @@ const Homepage = {
           if (action === 'bookmarks') IpcClient.createTab('aether://bookmarks');
           else if (action === 'history') IpcClient.createTab('aether://history');
           else if (action === 'downloads') IpcClient.createTab('aether://downloads');
+          else if (action === 'code') IpcClient.createTab('aether://code');
           else if (action === 'settings') IpcClient.createTab('aether://settings');
           else if (action === 'ai' && typeof AiPanel !== 'undefined') AiPanel.toggle();
           else if (action === 'shields' && typeof Omnibox !== 'undefined') Omnibox.toggleShieldsPopover();

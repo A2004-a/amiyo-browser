@@ -13,6 +13,22 @@ function testQrCode() {
   assert.strictEqual(matrix[6][0], 1, 'Top-left finder border module must be dark');
 }
 
+// These fingerprints belong to codes that Apple's barcode reader read back correctly. The old
+// generator drew something that looked like a QR code but no phone could read it.
+function testQrCodeIsReadable() {
+  const crypto = require('crypto');
+  const known = [[20, 25, '16553b3c0ca8e596'], [60, 33, '47bff164d919a861'], [140, 49, '9bf7b7b4bb87a8e4'], [220, 61, 'b0cfa7e41233992b'], [420, 69, 'dd2c72edf5e9696c'], [800, 97, '806906b537e36967']];
+  for (const [length, size, hash] of known) {
+    const m = QRCode.generateMatrix(('https://example.com/' + 'abcDEF0123-_~'.repeat(80)).slice(0, length));
+    assert.strictEqual(m.length, size, `A ${length} character address needs a ${size} wide code`);
+    assert.strictEqual(crypto.createHash('sha256').update(m.map(r => r.join('')).join('')).digest('hex').slice(0, 16), hash, `QR code for ${length} characters changed`);
+  }
+  assert.throws(() => QRCode.generateMatrix('x'.repeat(2000)), /too long/);
+  const fs = require('fs'), path = require('path');
+  const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  assert.strictEqual(read('android/app/src/main/assets/www/qrcode.js'), read('src/js/qrcode.js'), 'Android must use the same QR code file: copy src/js/qrcode.js over it');
+}
+
 function testCleanUrl() {
   function getCleanUrl(rawUrl) {
     try {
@@ -241,42 +257,28 @@ function testAllPlatformDownloadLinks() {
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   const settings = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'settings-manager.js'), 'utf8');
 
-  const platforms = [
-    { name: 'Windows EXE', pattern: 'AETHER-Browser-Setup-0.1.0-x64.exe' },
-    { name: 'Windows ZIP', pattern: 'AETHER-Browser-Setup-0.1.0-x64.zip' },
-    { name: 'macOS DMG', pattern: 'AETHER-Browser-0.1.0-mac-universal.dmg' },
-    { name: 'macOS ZIP', pattern: 'AETHER-Browser-0.1.0-mac-universal.zip' },
-    { name: 'Linux AppImage', pattern: 'AETHER-Browser-0.1.0-linux-x64.AppImage' },
-    { name: 'Linux DEB', pattern: 'AETHER-Browser-0.1.0-linux-x64.deb' },
-    { name: 'Android APK', pattern: 'AETHER-Browser-v0.1.0-Android.apk' },
-    { name: 'iOS IPA', pattern: 'AETHER-Browser-v0.1.0-iOS.ipa' }
-  ];
+  const release = 'releases/latest/download/AETHER-Browser-';
+  const files = ['mac-arm64.dmg', 'mac-x64.dmg', 'windows-x64-setup.exe', 'windows-x64.zip', 'linux-x64.deb', 'linux-x64.AppImage', 'android.apk', 'ios-unsigned.ipa'];
+  assert(settings.includes('${repo}/' + release + '${name}'), 'Settings must link to the newest release');
+  for (const name of files) assert(settings.includes(`file('${name}')`), `Settings page must offer ${name}`);
 
-  for (const p of platforms) {
-    assert(settings.includes(p.pattern), `Settings page must contain download link for ${p.name}`);
-  }
+  // The names the release workflow uploads must be the names people download
+  const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'build-all-platforms.yml'), 'utf8');
+  for (const name of files.concat('linux-x64.tar.gz')) assert(workflow.includes('AETHER-Browser-' + name), `The release must contain ${name}`);
 
   // The README lists the newest file for each system, so check the kind of file, not one version
-  const base = 'https://github\\.com/A2004-a/amiyo-browser/releases/download/v[\\d.]+/AETHER-Browser-';
-  const readmeLinks = {
-    'Mac (Apple chip)': '[\\d.]+-mac-arm64\\.dmg', 'Mac (Intel)': '[\\d.]+-mac-x64\\.dmg',
-    'Windows EXE': 'Setup-[\\d.]+-x64\\.exe', 'Windows ZIP': 'Setup-[\\d.]+-x64\\.zip',
-    'Linux AppImage': '[\\d.]+-linux-x64\\.AppImage', 'Linux DEB': '[\\d.]+-linux-x64\\.deb',
-    'Android APK': 'v[\\d.]+-Android\\.apk'
-  };
-  for (const [name, file] of Object.entries(readmeLinks)) {
-    assert(new RegExp(base + file).test(readme), `README must contain download link for ${name}`);
+  for (const kind of ['mac-arm64\\.dmg', 'mac-x64\\.dmg', '\\.exe', 'x64\\.zip', '\\.AppImage', '\\.deb', 'ndroid\\.apk']) {
+    assert(new RegExp('https://github\\.com/A2004-a/amiyo-browser/releases/[^)]*' + kind + '\\)').test(readme), `README must link to a ${kind} file`);
   }
   assert(readme.includes('(ios/README.md)'), 'README must link to the iOS guide');
 
-  // Verify release hub link
-  assert(settings.includes('https://github.com/A2004-a/amiyo-browser/releases/tag/v0.1.0'), 'Settings must link to release hub');
 }
 
 module.exports = {
   run() {
     console.log('Testing Signature Browser Features (Brave, Chrome, Safari, Edge)...');
     testQrCode();
+    testQrCodeIsReadable();
     testCleanUrl();
     testBraveMetrics();
     testChromeKeywords();

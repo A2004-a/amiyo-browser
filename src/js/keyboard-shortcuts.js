@@ -20,7 +20,7 @@ const KeyboardShortcuts = {
     });
 
     const triggers = window.aetherAPI?.triggers;
-    triggers?.onFindInPage(() => App.toggleFindBar(true));
+    triggers?.onFindInPage(() => (CodeTester.isOpen() ? CodeTester.toggleFind(true) : App.toggleFindBar(true)));
     triggers?.onBookmarkCurrent(() => Omnibox.toggleBookmarkCurrentTab());
   }
 };

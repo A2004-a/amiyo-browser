@@ -4,7 +4,7 @@ const appdir = path.join(__dirname, '..'), out = process.env.SHOTS_DIR;
 if (!process.env.AETHER_DATA_DIR) process.env.AETHER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-features-'));
 const dir = process.env.AETHER_DATA_DIR, dl = path.join(dir, 'dl');
 fs.mkdirSync(dl, { recursive: true });
-fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ downloadPath: dl, askBeforeDownload: false }));
+fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ downloadPath: dl, askBeforeDownload: false, shieldsOnLocalSites: true }));
 const { app, clipboard } = require('electron');
 app.commandLine.appendSwitch('use-mock-keychain'); // never touch the real Keychain from a test
 app.setPath('userData', path.join(dir, 'ud'));
@@ -145,6 +145,15 @@ app.whenReady().then(async () => {
       await js(`aetherAPI.customEngines.add({name:'Mine',keyword:'mine',searchUrl:'${base}/two?q=%s'})`);
       await js(`Omnibox.navigateToUrl('mine cats')`); ok('own search engine works', await until(() => T().url === base + '/two?q=cats'), T().url);
       const mob = tc.activeTabId; await js(`aetherAPI.tabs.setMobileMode(${J(mob)},true)`); await sleep(900); ok('phone view changes the page width', (await P('innerWidth')) < 500 && /Mobile/.test(await P('navigator.userAgent')), await P('innerWidth+navigator.userAgent')); await shot('phone'); await js(`aetherAPI.tabs.setMobileMode(${J(mob)},false)`); await sleep(500);
+    });
+
+    await step('share and downloads for other devices', async () => {
+      await tc.navigateTab(tc.activeTabId, base + '/two'); await until(() => T().url === base + '/two');
+      await js('App.openShareSheet()'); await sleep(300);
+      const qr = await js(`(() => { const c = document.getElementById('share-qr-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) dark++; return { corner: d[0], share: dark / (d.length / 4) }; })()`);
+      ok('share QR code is dark on white', qr.corner === 255 && qr.share > .2 && qr.share < .5, qr); await shot('share'); await js('App.closeModal()');
+      const box = await js(`(() => { const b = document.createElement('div'); b.innerHTML = SettingsManager.downloadCards(); return [...b.querySelectorAll('button')].map(x => x.getAttribute('onclick').match(/https:[^']+/)[0]); })()`);
+      ok('every download leads to the newest release', box.length === 10 && box.every(u => /releases\/latest|ios\/README/.test(u)), box);
     });
 
     await step('shields', async () => {

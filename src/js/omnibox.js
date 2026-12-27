@@ -371,6 +371,13 @@ const Omnibox = {
       this.securityBadgeEl.classList.add('secure');
       this.securityBadgeEl.innerHTML = Utils.icons.lock;
       this.securityBadgeEl.title = 'Connection is secure (HTTPS)';
+    } else if (status.type === 'local') {
+      this.securityBadgeEl.innerHTML = Utils.icons.globe;
+      this.securityBadgeEl.title = 'Site on this computer';
+    } else if (status.type === 'untrusted') {
+      this.securityBadgeEl.classList.add('insecure');
+      this.securityBadgeEl.innerHTML = Utils.icons.lockWarning;
+      this.securityBadgeEl.title = 'You opened this site without a valid certificate';
     } else if (status.type === 'insecure') {
       this.securityBadgeEl.classList.add('insecure');
       this.securityBadgeEl.innerHTML = Utils.icons.lockWarning;
@@ -745,6 +752,8 @@ const Omnibox = {
     const texts = {
       secure: ['Connection is encrypted', 'Others on your network cannot read what you send to this site. That does not mean the site itself is honest, so check the address.'],
       internal: ['AETHER page', 'This page is part of the browser. It does not come from the internet.'],
+      local: ['Site on this computer', 'This page comes from a program running on your own computer. Nothing is sent over the network to load it.'],
+      untrusted: ['Certificate not checked', 'You chose to open this local site although its certificate is not valid. AETHER asks again after a restart, or if the certificate changes.'],
       file: ['File on this computer', 'This page was opened from your own disk.']
     };
     const [title, detail] = tab.isError && status.type === 'secure'

@@ -5,6 +5,9 @@ const menuManager = require('./menu-manager');
 const shieldsController = require('./shields-controller');
 const filterLists = require('./filter-lists');
 const { errorPageScript, dangerPageScript } = require('./error-page');
+const localSites = require('./local-sites');
+const codeTester = require('./code-tester');
+const { isLocalHost } = require('../src/js/search-engines');
 
 const hostOf = url => { try { return new URL(url).hostname; } catch (e) { return ''; } };
 
@@ -77,7 +80,7 @@ class TabController {
   }
 
   sessionItems() {
-    return storageManager.sessionItems(this.tabs, { groups: this.groups, activeTabId: this.activeTabId });
+    return storageManager.sessionItems(this.tabs.filter(t => !codeTester.owns(t.url)), { groups: this.groups, activeTabId: this.activeTabId });
   }
 
   // Tabs are listed at once but load only when opened, so startup stays fast
@@ -388,7 +391,7 @@ class TabController {
       this.recordWebVisit(tab, url);
       this.applyZoom(tab);
       this.injectShields(tab, wc);
-      if (!this.isPrivate && !tab.ai && /^https?:/i.test(url)) {
+      if (!this.isPrivate && !tab.ai && /^https?:/i.test(url) && !codeTester.owns(url)) {
         tab.historyId = storageManager.addHistory({ title: tab.title, url, favicon: '' })?.id;
       }
       if (wasInternal) this.updateActiveViewBounds();
@@ -433,9 +436,21 @@ class TabController {
       // Reload and Back keep working. Draw our message on it.
       const danger = code === -20 && filterLists.dangerHost(url);
       if (danger) tab.title = 'Dangerous site blocked';
-      // The warning's script answers when the user has chosen
-      const draw = () => alive() && tab.isError && wc.mainFrame.executeJavaScript(danger ? dangerPageScript(danger) : errorPageScript({ url, code, description })).then(choice => {
-        if (!danger || !alive() || tab.url !== url) return;
+      const local = isLocalHost(hostOf(url));
+      const badCertificate = local && !tab.ai && code <= -200 && code > -300;
+      const other = localSites.otherProtocol(url, code);
+      const waiting = code === -102 && localSites.isOnThisComputer(url);
+      if (waiting) {
+        const wanted = () => alive() && tab.isError && tab.url === url && tab.waitId === waitId;
+        const waitId = tab.waitId = (tab.waitId || 0) + 1;
+        localSites.waitUntilRunning(url, wanted, () => wc.reload());
+      }
+      // The page's script answers when the user has chosen
+      const draw = () => alive() && tab.isError && wc.mainFrame.executeJavaScript(danger ? dangerPageScript(danger) : errorPageScript({ url, code, description, local, waiting, badCertificate, other })).then(choice => {
+        if (!alive() || tab.url !== url || !choice) return;
+        if (choice === 'trust' && badCertificate && localSites.trust(url)) this.navigateTab(tab.id, url);
+        if (choice === 'other' && other) this.navigateTab(tab.id, other);
+        if (!danger) return;
         if (choice === 'open' && !tab.ai) {
           filterLists.allowed.add(danger);
           this.navigateTab(tab.id, url);
@@ -531,7 +546,7 @@ class TabController {
   }
 
   injectShields(tab, wc) {
-    if (!shieldsController.enabled || shieldsController.isSiteWhitelisted(tab.url) || !/^https?:/i.test(tab.url)) return;
+    if (!shieldsController.enabled || shieldsController.isSiteWhitelisted(tab.url) || shieldsController.isOwnSite(tab.url) || !/^https?:/i.test(tab.url)) return;
     const page = tab.url;
     const domain = shieldsController.baseDomain(hostOf(page));
     const css = text => text && wc.insertCSS(text, { cssOrigin: 'user' }).catch(() => {});
@@ -553,7 +568,7 @@ class TabController {
 
   getInternalTitle(url) {
     const page = String(url).replace(/^[a-z]+:\/\//i, '').split(/[/?#]/)[0];
-    return { newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads', settings: 'Settings', source: 'Page Source' }[page] || 'AETHER Browser';
+    return { newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads', settings: 'Settings', code: 'Code Tester', source: 'Page Source' }[page] || 'AETHER Browser';
   }
 
   switchTab(tabId) {

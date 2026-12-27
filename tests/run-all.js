@@ -23,6 +23,7 @@ const aetherShieldSuperTests = require('./aether-shield-and-super-features.test'
 const searchTests = require('./search-engines.test');
 const proxyTests = require('./proxy-controller.test');
 const mobileTests = require('./mobile-features.test');
+const localTests = require('./local-hosting.test');
 
 console.log('========================================');
 console.log('       AETHER Browser Test Suite       ');
@@ -47,9 +48,10 @@ async function main() {
     searchTests.run();
     await proxyTests.run();
     mobileTests.run();
+    await localTests.run();
 
     console.log('\n========================================');
-    console.log('  ALL UNIT TEST SUITES PASSED (17/17)!  ');
+    console.log('  ALL UNIT TEST SUITES PASSED (18/18)!  ');
     console.log('========================================');
   } catch (err) {
     console.error('\n❌ Test failure:', err);

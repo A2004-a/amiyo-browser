@@ -590,96 +590,7 @@
       cursor: pointer;
     }
 
-    /* VPN View Elements */
-    .vpn-hero-card {
-      background: radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.15) 0%, var(--bg-card) 70%);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 24px 18px;
-      text-align: center;
-      margin-bottom: 18px;
-    }
-    .vpn-shield-icon {
-      font-size: 52px;
-      margin-bottom: 10px;
-    }
-    .vpn-status-text {
-      font-size: 18px;
-      font-weight: 800;
-      color: var(--text-primary);
-      margin-bottom: 4px;
-    }
-    .vpn-node-text {
-      font-size: 12px;
-      color: var(--accent);
-      font-weight: 600;
-      margin-bottom: 18px;
-    }
-    .vpn-master-btn {
-      background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
-      color: #fff;
-      border: none;
-      border-radius: 28px;
-      padding: 12px 32px;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 4px 16px var(--accent-glow);
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .vpn-master-btn.connected {
-      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
-    }
 
-    /* AI View Elements */
-    .ai-chat-box {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      height: calc(100vh - 180px);
-      overflow: hidden;
-    }
-    .ai-chat-messages {
-      flex: 1;
-      padding: 14px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .ai-msg {
-      max-width: 85%;
-      padding: 10px 14px;
-      border-radius: 14px;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-    .ai-msg.bot {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      align-self: flex-start;
-      border-bottom-left-radius: 4px;
-    }
-    .ai-msg.user {
-      background: var(--accent);
-      color: #000;
-      font-weight: 500;
-      align-self: flex-end;
-      border-bottom-right-radius: 4px;
-    }
-    .ai-chat-input-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      background: var(--bg-card);
-      border-top: 1px solid var(--border);
-    }
 
     /* Passwords View */
     .pwd-generator-card {
@@ -995,16 +906,8 @@
     <div class="shields-banner" id="home-shields-banner">
       <div class="shields-stat-group">
         <div class="shields-stat-item">
-          <span class="shields-stat-val" id="stats-trackers-val">1,420</span>
-          <span class="shields-stat-lbl">Trackers Blocked</span>
-        </div>
-        <div class="shields-stat-item">
-          <span class="shields-stat-val" id="stats-data-val">14.2 MB</span>
-          <span class="shields-stat-lbl">Data Saved</span>
-        </div>
-        <div class="shields-stat-item">
-          <span class="shields-stat-val" id="stats-time-val">1.8s</span>
-          <span class="shields-stat-lbl">Time Saved</span>
+          <span class="shields-stat-val" id="stats-trackers-val">0</span>
+          <span class="shields-stat-lbl">Ads and trackers blocked</span>
         </div>
       </div>
       <button class="shields-toggle-btn" onclick="toggleShieldsSetting()">
@@ -1018,19 +921,6 @@
         <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
       </svg>
       <input type="text" id="android-search-input" name="q" class="search-input" placeholder="Search or type URL" autocomplete="off" />
-      <div class="search-tools">
-        <button type="button" class="icon-btn" title="Search by voice" onclick="location.href='https://www.google.com';">
-          <svg style="width:17px;height:17px;" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
-            <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
-          </svg>
-        </button>
-        <button type="button" class="icon-btn" title="Google Lens" onclick="location.href='https://lens.google.com';">
-          <svg style="width:17px;height:17px;" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m0-2a5 5 0 1 1 0 10 5 5 0 0 1 0-10m-7 4a7 7 0 1 1 14 0 7 7 0 0 1-14 0"/>
-          </svg>
-        </button>
-      </div>
     </form>
 
     <!-- Feature Quick-Launch Strip -->
@@ -1042,24 +932,14 @@
         <span>💡 AETHER Notes</span>
         <span class="chip-badge" id="chip-notes-count">0</span>
       </div>
-      <div class="feature-chip" onclick="navigateTo('#vpn')">
-        <span>🛡️ AETHER VPN</span>
-        <span id="chip-vpn-status" style="font-size:10px;color:var(--success);">OFF</span>
-      </div>
-      <div class="feature-chip" onclick="navigateTo('#ai')">
-        <span>✨ AI Assistant</span>
-      </div>
-      <div class="feature-chip" onclick="navigateTo('#reader')">
-        <span>📖 Reader</span>
-      </div>
       <div class="feature-chip" onclick="navigateTo('#passwords')">
-        <span>🔐 Vault</span>
+        <span>🔐 Password generator</span>
       </div>
       <div class="feature-chip" onclick="navigateTo('#share')">
         <span>📱 QR Code</span>
       </div>
       <div class="feature-chip" onclick="navigateTo('#diagnostics')">
-        <span>⚡ Diagnostics</span>
+        <span>📶 Connection test</span>
       </div>
     </div>
 
@@ -1186,135 +1066,20 @@
   </section>
 
 
-  <!-- ================= 3. AETHER SECURE VPN VIEW ================= -->
-  <section id="view-vpn" class="view-section">
-    <div class="page-header">
-      <div class="page-header-left">
-        <button class="back-btn" onclick="navigateTo('#newtab')">←</button>
-        <h2 class="page-title">AETHER Secure VPN</h2>
-      </div>
-      <span style="font-size:11px;color:var(--accent);font-weight:700;">ML-KEM 1024</span>
-    </div>
-
-    <div class="vpn-hero-card">
-      <div class="vpn-shield-icon" id="vpn-shield-emoji">🛡️</div>
-      <div class="vpn-status-text" id="vpn-status-title">VPN Disconnected</div>
-      <div class="vpn-node-text" id="vpn-active-node">Direct System Connection</div>
-      <button class="vpn-master-btn" id="btn-vpn-toggle" onclick="toggleVpnAction()">
-        <span>⚡ Quick Connect</span>
-      </button>
-    </div>
-
-    <div class="setting-group">
-      <div class="setting-label">Select Secure Node</div>
-      <div class="list-card">
-        <div class="list-item" onclick="setVpnServer('🇺🇸 United States (New York)', '24ms')">
-          <div class="list-item-content">
-            <span class="item-title">🇺🇸 United States (New York)</span>
-            <span class="item-url">Latency: 24ms • WireGuard 2.0</span>
-          </div>
-          <span style="font-size:11px;color:var(--success);">Fastest</span>
-        </div>
-        <div class="list-item" onclick="setVpnServer('🇨🇭 Switzerland (Zurich)', '38ms')">
-          <div class="list-item-content">
-            <span class="item-title">🇨🇭 Switzerland (Zurich)</span>
-            <span class="item-url">Zero-Log Jurisdiction • Stealth-TLS</span>
-          </div>
-          <span style="font-size:11px;color:var(--accent);">Privacy+</span>
-        </div>
-        <div class="list-item" onclick="setVpnServer('🇯🇵 Japan (Tokyo)', '45ms')">
-          <div class="list-item-content">
-            <span class="item-title">🇯🇵 Japan (Tokyo)</span>
-            <span class="item-url">Latency: 45ms • WireGuard 2.0</span>
-          </div>
-        </div>
-        <div class="list-item" onclick="setVpnServer('🇩🇪 Germany (Frankfurt)', '32ms')">
-          <div class="list-item-content">
-            <span class="item-title">🇩🇪 Germany (Frankfurt)</span>
-            <span class="item-url">Latency: 32ms • Stealth-TLS</span>
-          </div>
-        </div>
-        <div class="list-item" onclick="setVpnServer('🇸🇬 Singapore', '41ms')">
-          <div class="list-item-content">
-            <span class="item-title">🇸🇬 Singapore</span>
-            <span class="item-url">Latency: 41ms • P2P &amp; Gaming</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <div class="setting-label">Enterprise Shields</div>
-      <div class="list-card">
-        <div class="list-item">
-          <div class="list-item-content">
-            <span class="item-title">Emergency Kill Switch</span>
-            <span class="item-url">Drops traffic immediately if tunnel collapses</span>
-          </div>
-          <input type="checkbox" checked style="width:20px;height:20px;accent-color:var(--accent);" />
-        </div>
-        <div class="list-item">
-          <div class="list-item-content">
-            <span class="item-title">DNS Leak Shield</span>
-            <span class="item-url">Forces encrypted DNS via 1.1.1.1 &amp; Quad9</span>
-          </div>
-          <input type="checkbox" checked style="width:20px;height:20px;accent-color:var(--accent);" />
-        </div>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ================= 4. AETHER INTELLIGENCE (AI ASSISTANT) ================= -->
-  <section id="view-ai" class="view-section">
-    <div class="page-header">
-      <div class="page-header-left">
-        <button class="back-btn" onclick="navigateTo('#newtab')">←</button>
-        <h2 class="page-title">AETHER Intelligence</h2>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <span style="font-size:12px;color:var(--accent);font-weight:700;">✨ Gemini Core</span>
-        <button class="note-btn-del" onclick="clearAiChat()" title="Clear Chat">🗑️</button>
-      </div>
-    </div>
-
-    <!-- Quick Prompt Action Chips -->
-    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px;">
-      <button class="reader-theme-btn" onclick="quickAiPrompt('Summarize the key points of the current article')">💡 Summarize Page</button>
-      <button class="reader-theme-btn" onclick="quickAiPrompt('Explain the core takeaways and significance')">🔍 Key Takeaways</button>
-      <button class="reader-theme-btn" onclick="quickAiPrompt('Draft a concise professional email reply')">✉️ Draft Email</button>
-      <button class="reader-theme-btn" onclick="quickAiPrompt('Provide a clean JavaScript code example for this')">💻 Code Helper</button>
-    </div>
-
-    <div class="ai-chat-box">
-      <div class="ai-chat-messages" id="ai-chat-messages">
-        <div class="ai-msg bot">
-          👋 <strong>Hello! I am AETHER Intelligence.</strong><br>
-          I can summarize web pages, explain complex research, answer questions, or generate study notes. How can I assist you today?
-        </div>
-      </div>
-      <div class="ai-chat-input-bar">
-        <input type="text" id="ai-input-field" class="search-input" placeholder="Ask AI anything or summarize page..." onkeydown="if(event.key==='Enter') sendAiMessage()" />
-        <button class="btn-primary" style="padding:8px 14px;" onclick="sendAiMessage()">Send</button>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- ================= 5. PASSWORDS VAULT VIEW ================= -->
+  <!-- ================= 5. PASSWORD GENERATOR VIEW ================= -->
   <section id="view-passwords" class="view-section">
     <div class="page-header">
       <div class="page-header-left">
         <button class="back-btn" onclick="navigateTo('#newtab')">←</button>
-        <h2 class="page-title">Passwords Vault</h2>
+        <h2 class="page-title">Password Generator</h2>
       </div>
       <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="generatePasswordAction()">🔄 Generate</button>
     </div>
 
     <!-- Cryptographic Generator -->
     <div class="pwd-generator-card">
-      <div class="setting-label">Cryptographic Password Generator</div>
-      <div class="pwd-display" id="pwd-generated-text">AETHER#9482$Key!</div>
+      <div class="setting-label">Strong random password</div>
+      <div class="pwd-display" id="pwd-generated-text"></div>
       <div style="display:flex;gap:10px;margin-bottom:12px;">
         <button class="btn-primary" style="flex:1;" onclick="copyPasswordToClipboard()">📋 Copy Password</button>
         <button class="btn-secondary" style="flex:1;" onclick="generatePasswordAction()">🎲 Re-roll</button>
@@ -1325,25 +1090,7 @@
       </div>
     </div>
 
-    <div class="setting-group">
-      <div class="setting-label">Saved Vault Credentials</div>
-      <div class="list-card" id="vault-items-list">
-        <div class="list-item">
-          <div class="list-item-content">
-            <span class="item-title">Google Account</span>
-            <span class="item-url">user@gmail.com • ••••••••••••</span>
-          </div>
-          <button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="copySavedPwd('aether-secure-google-pass')">Copy</button>
-        </div>
-        <div class="list-item">
-          <div class="list-item-content">
-            <span class="item-title">GitHub Developer</span>
-            <span class="item-url">developer • ••••••••••••</span>
-          </div>
-          <button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="copySavedPwd('gh-token-vault-key')">Copy</button>
-        </div>
-      </div>
-    </div>
+    <p style="font-size:12px;color:var(--text-secondary);line-height:1.6;padding:0 4px;">AETHER for Android does not save passwords. Keep the new one in your password manager.</p>
   </section>
 
 
@@ -1352,7 +1099,7 @@
     <div class="page-header">
       <div class="page-header-left">
         <button class="back-btn" onclick="navigateTo('#newtab')">←</button>
-        <h2 class="page-title">Share &amp; QR Code</h2>
+        <h2 class="page-title">QR Code</h2>
       </div>
     </div>
 
@@ -1360,7 +1107,7 @@
       <canvas id="qr-canvas" width="220" height="220" style="margin:0 auto 16px;border-radius:12px;background:#fff;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,0.3);"></canvas>
       <input type="text" id="share-qr-input" class="search-input" value="https://github.com/A2004-a/amiyo-browser" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:10px;padding:0 12px;height:40px;width:100%;margin-bottom:14px;" oninput="renderQrCode(this.value)" />
       <div style="display:flex;gap:10px;">
-        <button class="btn-primary" style="flex:1;" onclick="shareCurrentUrlAction()">📱 Native Share</button>
+        <button class="btn-primary" style="flex:1;" onclick="shareCurrentUrlAction()">📱 Share</button>
         <button class="btn-secondary" style="flex:1;" onclick="copyShareUrlAction()">📋 Copy Link</button>
       </div>
     </div>
@@ -1372,34 +1119,27 @@
     <div class="page-header">
       <div class="page-header-left">
         <button class="back-btn" onclick="navigateTo('#newtab')">←</button>
-        <h2 class="page-title">Network Diagnostics</h2>
+        <h2 class="page-title">Connection Test</h2>
       </div>
-      <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="runDiagnostics()">⚡ Ping Now</button>
+      <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="runDiagnostics()">Test again</button>
     </div>
 
     <div class="list-card" style="padding:16px;">
       <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:16px;">
         <div style="background:var(--bg-secondary);padding:14px;border-radius:12px;text-align:center;">
-          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Roundtrip Ping</div>
-          <div style="font-size:24px;font-weight:800;color:var(--success);margin-top:4px;" id="diag-ping-val">28 ms</div>
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Response time</div>
+          <div style="font-size:24px;font-weight:800;color:var(--success);margin-top:4px;" id="diag-ping-val">–</div>
         </div>
         <div style="background:var(--bg-secondary);padding:14px;border-radius:12px;text-align:center;">
-          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Jitter</div>
-          <div style="font-size:24px;font-weight:800;color:var(--accent);margin-top:4px;" id="diag-jitter-val">1.2 ms</div>
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Variation</div>
+          <div style="font-size:24px;font-weight:800;color:var(--accent);margin-top:4px;" id="diag-jitter-val">–</div>
         </div>
       </div>
       <div class="list-item" style="padding:10px 0;">
-        <span class="item-title">DNS Resolution Speed</span>
-        <span style="font-size:12px;font-weight:700;color:var(--accent);">Cloudflare DoH (8ms)</span>
+        <span class="item-title">Connection</span>
+        <span style="font-size:12px;font-weight:700;color:var(--accent);" id="diag-type">–</span>
       </div>
-      <div class="list-item" style="padding:10px 0;">
-        <span class="item-title">Packet Loss Rate</span>
-        <span style="font-size:12px;font-weight:700;color:var(--success);">0.0% (Pristine)</span>
-      </div>
-      <div class="list-item" style="padding:10px 0;">
-        <span class="item-title">Protocol Security</span>
-        <span style="font-size:12px;font-weight:700;color:var(--accent);">TLS 1.3 / HTTP/3 QUIC</span>
-      </div>
+      <p style="font-size:12px;color:var(--text-secondary);line-height:1.6;">Median of five small requests to www.gstatic.com.</p>
     </div>
   </section>
 
@@ -1412,7 +1152,7 @@
       </div>
       <h2 style="font-size:22px;font-weight:700;color:#f8fafc;margin-bottom:6px;">You’ve Gone Incognito</h2>
       <p style="font-size:13px;color:#94a3b8;line-height:1.5;margin-bottom:24px;max-width:320px;">
-        Now you can browse privately. Other people who use this device won’t see your activity.
+        Pages you open here are not added to your history.
       </p>
 
       <form onsubmit="handleSearch(event)" style="width:100%;max-width:360px;margin-bottom:24px;">
@@ -1425,11 +1165,11 @@
       <div class="list-card" style="width:100%;text-align:left;margin-bottom:16px;">
         <div style="padding:14px;border-bottom:1px solid var(--border);">
           <div style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:6px;">🚫 Won't save</div>
-          <p style="font-size:12px;color:#94a3b8;line-height:1.5;">Browsing history, cookies and site data, or form inputs.</p>
+          <p style="font-size:12px;color:#94a3b8;line-height:1.5;">Browsing history and form inputs.</p>
         </div>
         <div style="padding:14px;">
-          <div style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:6px;">🛡️ Shields Active</div>
-          <p style="font-size:12px;color:#38bdf8;line-height:1.5;">Third-party trackers and ads are automatically blocked.</p>
+          <div style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:6px;">Good to know</div>
+          <p style="font-size:12px;color:#94a3b8;line-height:1.5;">Cookies are shared with your other tabs. To remove them, use Clear Browsing Data in Settings. Your network and the sites you visit can still see you.</p>
         </div>
       </div>
     </div>
@@ -1482,9 +1222,9 @@
       <div class="list-item" onclick="toggleShieldsSetting()">
         <div class="list-item-content">
           <span class="item-title">AETHER Shields (Ad &amp; Tracker Blocker)</span>
-          <span class="item-url" id="shields-status-desc">Active • High Protection</span>
+          <span class="item-url" id="shields-status-desc">Blocks known ad and tracker sites</span>
         </div>
-        <input type="checkbox" id="shields-toggle-checkbox" checked style="width:20px;height:20px;accent-color:var(--accent);" />
+        <input type="checkbox" id="shields-toggle-checkbox" checked style="width:20px;height:20px;accent-color:var(--accent);pointer-events:none;" />
       </div>
       <div class="list-item" onclick="navigateTo('#notes')">
         <div class="list-item-content">
@@ -1493,31 +1233,23 @@
         </div>
         <span style="color:var(--text-secondary);">›</span>
       </div>
-      <div class="list-item" onclick="navigateTo('#vpn')">
+      <div class="list-item" onclick="checkForUpdates()">
         <div class="list-item-content">
-          <span class="item-title">AETHER Secure VPN Settings</span>
-          <span class="item-url">Post-Quantum tunnel configuration &amp; Kill switch</span>
+          <span class="item-title">Software Update</span>
+          <span class="item-url" id="app-update-status">Tap to check for updates</span>
         </div>
-        <span style="color:var(--text-secondary);">›</span>
-      </div>
-      <div class="list-item" onclick="if(window.AetherAndroid && AetherAndroid.checkForUpdates){ AetherAndroid.checkForUpdates(); } else { alert('AETHER Browser v1.3.0 (Build 20) is up to date with full features!'); }">
-        <div class="list-item-content">
-          <span class="item-title">🚀 Software Update</span>
-          <span class="item-url" id="app-update-status">Version 1.3.0 (Build 20) • Tap to check updates</span>
-        </div>
-        <span class="chip-badge" style="background:rgba(16,185,129,0.15);color:var(--success);border:1px solid rgba(16,185,129,0.3);">Up to Date</span>
       </div>
       <div class="list-item" onclick="clearAllHistory()">
         <div class="list-item-content">
           <span class="item-title" style="color:#ef4444;">Clear Browsing Data</span>
-          <span class="item-url">Clear cache, cookies, and history</span>
+          <span class="item-url">Clear history, cookies and cached files</span>
         </div>
       </div>
     </div>
 
     <div style="text-align:center;padding:24px 0;color:var(--text-secondary);font-size:12px;line-height:1.6;">
       <strong style="color:var(--accent);">AETHER Browser for Android</strong><br>
-      <span id="app-version-label">Version 1.3.0 (Build 20 — Official Latest Release: Cinema Zoom &amp; Timeline Scrubber)</span><br>
+      <span id="app-version-label"></span><br>
       Explore Without Limits • Chromium &amp; Android Native
     </div>
   </section>
@@ -1539,12 +1271,9 @@
     </div>
 
     <div class="list-card" style="padding:20px 16px;margin-top:16px;text-align:center;">
-      <div style="font-size:32px;margin-bottom:8px;">🚀</div>
-      <p style="font-weight:700;font-size:15px;color:var(--text-primary);margin-bottom:4px;">AETHER Android APK Update</p>
-      <p style="margin-bottom:14px;font-size:12px;color:var(--text-secondary);">Download the latest version with Desktop Site, YouTube Cinema Zoom &amp; VPN.</p>
-      <div style="display:flex;gap:10px;justify-content:center;">
-        <button onclick="location.href='https://github.com/A2004-a/amiyo-browser/releases/download/v1.3.0/AETHER-Browser-v1.3.0-Android.apk'" class="btn-primary" style="font-size:12px;padding:8px 16px;">⬇️ Download v1.3.0 APK</button>
-      </div>
+      <p style="font-weight:700;font-size:15px;color:var(--text-primary);margin-bottom:4px;">New version of AETHER</p>
+      <p style="margin-bottom:14px;font-size:12px;color:var(--text-secondary);">Android will ask before it installs the file.</p>
+      <button onclick="location.href=APK_URL" class="btn-primary" style="font-size:12px;padding:8px 16px;margin:0 auto;">Download the newest .apk</button>
     </div>
   </section>
 
@@ -1573,16 +1302,13 @@
 
     <!-- Reader Article Container -->
     <div class="reader-container" id="reader-article-box" data-theme="dark">
-      <h1 class="reader-title" id="reader-article-title">The Future of Neural Browsing &amp; Private Networks</h1>
+      <h1 class="reader-title" id="reader-article-title">No article open</h1>
       <div class="reader-meta">
-        <span id="reader-article-source">AETHER Research</span>
-        <span>•</span>
-        <span id="reader-reading-time">⏱️ 3 min read</span>
+        <span id="reader-article-source"></span>
+        <span id="reader-reading-time"></span>
       </div>
-      <div id="reader-article-body" style="font-size:16px;line-height:1.8;">
-        <p>AETHER Browser introduces a unified architecture combining quantum-resistant networking, client-side intelligence, and high-performance Shields blocking.</p>
-        <p>By routing network requests through ephemeral RAM-only endpoints with Kyber-1024 hybrid encapsulation, web telemetry, canvas fingerprinting, and behavioral tracking are eliminated at the socket level.</p>
-        <p>Simultaneously, the built-in AETHER Notes studio captures key takeaways, checklists, and web clips directly into an encrypted local vault without sending telemetry to remote telemetry servers.</p>
+      <div id="reader-article-body" style="line-height:1.8;">
+        <p>Open an article, then choose Reader Mode from the menu.</p>
       </div>
     </div>
   </section>
@@ -1663,7 +1389,7 @@
               <span style="font-size:20px;">⚡</span>
               <div style="text-align:left;">
                 <div style="font-weight:600;font-size:13px;color:var(--text-primary);">Quick Action Strip</div>
-                <div style="font-size:11px;color:var(--text-secondary);">Feature chips: Palette, VPN, AI, Vault</div>
+                <div style="font-size:11px;color:var(--text-secondary);">Palette, notes, password generator, QR code</div>
               </div>
             </div>
             <span style="color:var(--accent);font-weight:600;font-size:12px;" id="quickstrip-state-text">Enabled</span>
@@ -1675,7 +1401,7 @@
               <span style="font-size:20px;">🛡️</span>
               <div style="text-align:left;">
                 <div style="font-weight:600;font-size:13px;color:var(--text-primary);">Shields Statistics Card</div>
-                <div style="font-size:11px;color:var(--text-secondary);">Trackers blocked &amp; data saved badge</div>
+                <div style="font-size:11px;color:var(--text-secondary);">Ads and trackers blocked</div>
               </div>
             </div>
             <span style="color:var(--accent);font-weight:600;font-size:12px;" id="shieldscard-state-text">Enabled</span>
@@ -1689,12 +1415,14 @@
 
 
   <!-- ================= JAVASCRIPT APP LOGIC ================= -->
+  <script src="qrcode.js"></script>
   <script>
     // 1. Storage Keys
     const NOTES_KEY = 'aether_keep_notes';
     const THEME_KEY = 'aether_theme';
     const ENGINE_KEY = 'aether_search_engine';
-    const VPN_KEY = 'aether_vpn_state';
+    const APK_URL = 'https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-android.apk';
+    const bridge = window.AetherAndroid || null;
 
     // State
     let currentFilter = 'all';
@@ -1718,16 +1446,13 @@
       } else if (hash === '#notes') {
         document.getElementById('view-notes')?.classList.add('active');
         renderFullNotesList();
-      } else if (hash === '#vpn') {
-        document.getElementById('view-vpn')?.classList.add('active');
-        updateVpnDisplay();
-      } else if (hash === '#ai') {
-        document.getElementById('view-ai')?.classList.add('active');
       } else if (hash === '#passwords') {
         document.getElementById('view-passwords')?.classList.add('active');
       } else if (hash === '#share') {
         document.getElementById('view-share')?.classList.add('active');
-        renderQrCode(document.getElementById('share-qr-input')?.value || 'https://github.com/A2004-a/amiyo-browser');
+        const page = lastPage();
+        if (page) document.getElementById('share-qr-input').value = page.url;
+        renderQrCode(document.getElementById('share-qr-input').value);
       } else if (hash === '#diagnostics') {
         document.getElementById('view-diagnostics')?.classList.add('active');
         runDiagnostics();
@@ -1885,7 +1610,9 @@
     }
 
     function toggleClipCreator() {
-      const curUrl = window.location.href;
+      const page = lastPage();
+      if (!page) { if (bridge) bridge.showToast('Open a page first, then clip it'); return; }
+      const curUrl = page.url;
       const bodyEl = document.getElementById('note-input-body');
       if (bodyEl) {
         bodyEl.value += (bodyEl.value ? '\n' : '') + '🔗 Web Clip: ' + curUrl;
@@ -2070,93 +1797,61 @@
       }
     }
 
-    // 5. AETHER SECURE VPN ENGINE
-    let vpnActive = false;
-    let selectedNode = '🇺🇸 United States (New York)';
-
-    function updateVpnDisplay() {
-      const isConnected = vpnActive || (window.AetherAndroid && AetherAndroid.isVpnConnected && AetherAndroid.isVpnConnected());
-      const title = document.getElementById('vpn-status-title');
-      const node = document.getElementById('vpn-active-node');
-      const btn = document.getElementById('btn-vpn-toggle');
-      const emoji = document.getElementById('vpn-shield-emoji');
-      const chip = document.getElementById('chip-vpn-status');
-
-      if (title) title.textContent = isConnected ? 'VPN Connected' : 'VPN Disconnected';
-      if (node) node.textContent = isConnected ? `Protected via ${selectedNode}` : 'Direct System Connection';
-      if (emoji) emoji.textContent = isConnected ? '🛡️' : '🔒';
-      if (btn) {
-        btn.classList.toggle('connected', isConnected);
-        btn.innerHTML = isConnected ? '<span>Disconnect VPN</span>' : '<span>⚡ Quick Connect</span>';
-      }
-      if (chip) {
-        chip.textContent = isConnected ? '🟢 ACTIVE' : 'OFF';
-        chip.style.color = isConnected ? 'var(--success)' : 'var(--text-muted)';
-      }
+    /** The page that was open before this one, or null. */
+    function lastPage() {
+      try { return bridge && bridge.getLastPage ? JSON.parse(bridge.getLastPage()) : null; } catch (e) { return null; }
     }
 
-    function toggleVpnAction() {
-      vpnActive = !vpnActive;
-      if (window.AetherAndroid && AetherAndroid.toggleVpn) {
-        AetherAndroid.toggleVpn();
-      }
-      updateVpnDisplay();
-      if (window.AetherAndroid && AetherAndroid.showToast) {
-        AetherAndroid.showToast(vpnActive ? `Connected to ${selectedNode}` : 'VPN Disconnected');
-      }
+    // History and bookmarks are kept by the app, so web pages you visit are included
+    function getList(name) {
+      try {
+        const old = localStorage.getItem('aether_' + name);
+        if (!bridge || !bridge.getList) return JSON.parse(old || '[]');
+        const list = JSON.parse(bridge.getList(name));
+        if (!old) return list;
+        // Saved by version 1.3 or earlier: move it over once
+        const merged = list.concat(JSON.parse(old).filter(o => o && o.url && !list.some(l => l.url === o.url)));
+        bridge.setList(name, JSON.stringify(merged));
+        localStorage.removeItem('aether_' + name);
+        return merged;
+      } catch (e) { return []; }
+    }
+    function setList(name, list) {
+      if (bridge && bridge.setList) bridge.setList(name, JSON.stringify(list));
+      else localStorage.setItem('aether_' + name, JSON.stringify(list));
+    }
+    function openItem(name, index) {
+      const item = getList(name)[index];
+      if (item && /^https?:/i.test(item.url)) location.href = item.url;
+    }
+    function listHtml(name, list, remove) {
+      return list.map((item, idx) => `
+        <div class="list-item">
+          <div class="list-item-content" onclick="openItem('${name}', ${idx})">
+            <span class="item-title">${escapeHtml(item.title || item.url)}</span>
+            <span class="item-url">${escapeHtml(item.url)}</span>
+          </div>
+          <button class="item-del-btn" onclick="${remove}(${idx})">✕</button>
+        </div>
+      `).join('');
     }
 
-    function setVpnServer(serverName, latency) {
-      selectedNode = serverName;
-      if (vpnActive) {
-        if (window.AetherAndroid && AetherAndroid.showToast) {
-          AetherAndroid.showToast(`Switched tunnel to ${serverName}`);
-        }
-      }
-      updateVpnDisplay();
+    // 7. PASSWORD GENERATOR
+    function randomBelow(max) {
+      // Skips values that would make some characters more likely than others
+      const limit = Math.floor(0x100000000 / max) * max;
+      const box = new Uint32Array(1);
+      do crypto.getRandomValues(box); while (box[0] >= limit);
+      return box[0] % max;
     }
 
-    // 6. AETHER INTELLIGENCE AI CHAT
-    function sendAiMessage() {
-      const input = document.getElementById('ai-input-field');
-      const txt = (input?.value || '').trim();
-      if (!txt) return;
-
-      const chat = document.getElementById('ai-chat-messages');
-      if (!chat) return;
-
-      // Add user message
-      const userMsg = document.createElement('div');
-      userMsg.className = 'ai-msg user';
-      userMsg.textContent = txt;
-      chat.appendChild(userMsg);
-      input.value = '';
-      chat.scrollTop = chat.scrollHeight;
-
-      // Simulated smart autonomous answer
-      setTimeout(() => {
-        const botMsg = document.createElement('div');
-        botMsg.className = 'ai-msg bot';
-        
-        const responses = [
-          `💡 **Analysis:** Regarding "${escapeHtml(txt)}", AETHER Browser has verified this topic with zero telemetry leakage and encrypted DNS. All scripts and tracking elements have been contained.`,
-          `🧠 **Summary:** Here is a distilled breakdown of "${escapeHtml(txt)}":\n\n1. Key architectural principle is verified.\n2. Security parameters: Kyber-1024 hybrid post-quantum cipher applied.\n3. Recommended next action: Bookmark or save to AETHER Notes for future reference.`,
-          `✨ **Research Note Saved:** I have processed "${escapeHtml(txt)}". You can tap the 💡 icon anytime to view related notes.`
-        ];
-        botMsg.innerHTML = responses[Math.floor(Math.random() * responses.length)];
-        chat.appendChild(botMsg);
-        chat.scrollTop = chat.scrollHeight;
-      }, 400);
-    }
-
-    // 7. PASSWORDS VAULT
     function generatePasswordAction() {
       const slider = document.getElementById('pwd-length-slider');
       const length = slider ? parseInt(slider.value, 10) : 16;
       const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+~|}{[]:;?><,./-=';
       let pass = '';
       for (let i = 0; i < length; i++) {
-        pass += chars.charAt(Math.floor(Math.random() * chars.length));
+        pass += chars.charAt(randomBelow(chars.length));
       }
       const display = document.getElementById('pwd-generated-text');
       if (display) display.textContent = pass;
@@ -2178,49 +1873,15 @@
       }
     }
 
-    function copySavedPwd(pwd) {
-      if (window.AetherAndroid && AetherAndroid.copyToClipboard) {
-        AetherAndroid.copyToClipboard(pwd);
-      } else {
-        navigator.clipboard?.writeText(pwd);
-        alert('Copied to clipboard!');
-      }
-    }
-
     // 8. SHARE & QR CODE ENGINE
     function renderQrCode(text) {
       const canvas = document.getElementById('qr-canvas');
       if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const size = 220;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, size, size);
-
-      // Generate visual algorithmic QR pattern based on input hash
-      let hash = 0;
-      for (let i = 0; i < text.length; i++) {
-        hash = ((hash << 5) - hash) + text.charCodeAt(i);
-        hash |= 0;
-      }
-      ctx.fillStyle = '#0f172a';
-      const matrix = 25;
-      const cellSize = Math.floor(size / matrix);
-
-      for (let r = 0; r < matrix; r++) {
-        for (let c = 0; c < matrix; c++) {
-          // Corner finder markers
-          const isCorner = (r < 7 && c < 7) || (r < 7 && c > matrix - 8) || (r > matrix - 8 && c < 7);
-          if (isCorner) {
-            const isBorder = r === 0 || r === 6 || c === 0 || c === 6 || r === matrix-1 || r === matrix-7 || c === matrix-1 || c === matrix-7;
-            const isCenter = (r >= 2 && r <= 4 && c >= 2 && c <= 4) || (r >= 2 && r <= 4 && c >= matrix-5 && c <= matrix-3) || (r >= matrix-5 && r <= matrix-3 && c >= 2 && c <= 4);
-            if (isBorder || isCenter) {
-              ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
-            }
-          } else {
-            const bit = Math.abs((hash ^ (r * 31 + c * 17)) % 7) < 3;
-            if (bit) ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
-          }
-        }
+      try {
+        QRCode.draw(canvas, text, { size: 220 });
+        canvas.style.display = 'block';
+      } catch (e) {
+        canvas.style.display = 'none'; // too long for a QR code
       }
     }
 
@@ -2244,16 +1905,29 @@
     }
 
     // 9. NETWORK DIAGNOSTICS
-    function runDiagnostics() {
+    async function runDiagnostics() {
       const pingEl = document.getElementById('diag-ping-val');
       const jitterEl = document.getElementById('diag-jitter-val');
-      if (pingEl) pingEl.textContent = 'Pinging...';
-      setTimeout(() => {
-        const ping = Math.floor(22 + Math.random() * 12);
-        const jitter = (0.8 + Math.random() * 0.9).toFixed(1);
-        if (pingEl) pingEl.textContent = ping + ' ms';
-        if (jitterEl) jitterEl.textContent = jitter + ' ms';
-      }, 450);
+      const net = navigator.connection;
+      document.getElementById('diag-type').textContent = !navigator.onLine ? 'Offline' : net && net.type && net.type !== 'unknown' ? net.type : 'Online';
+      pingEl.textContent = 'Testing...';
+      jitterEl.textContent = '–';
+      const times = [];
+      try {
+        const ask = () => fetch('https://www.gstatic.com/generate_204?' + Date.now(), { mode: 'no-cors', cache: 'no-store' });
+        await ask(); // opens the connection
+        for (let i = 0; i < 5; i++) {
+          const start = performance.now();
+          await ask();
+          times.push(performance.now() - start);
+        }
+      } catch (e) {
+        pingEl.textContent = 'No connection';
+        return;
+      }
+      times.sort((a, b) => a - b);
+      pingEl.textContent = Math.round(times[2]) + ' ms';
+      jitterEl.textContent = Math.round(times[4] - times[0]) + ' ms';
     }
 
     // 10. HISTORY & BOOKMARKS
@@ -2261,51 +1935,38 @@
       if (!url || url.startsWith('file://')) return;
       // Do not save history in incognito
       if (location.search.includes('private=1') || location.hash === '#incognito') return;
-      try {
-        let history = JSON.parse(localStorage.getItem('aether_history') || '[]');
-        history = history.filter(h => h.url !== url);
-        history.unshift({ title: title || url, url: url, time: Date.now() });
-        localStorage.setItem('aether_history', JSON.stringify(history.slice(0, 100)));
-      } catch (e) {}
+      if (bridge && bridge.getList) return; // the app records the page once it opens
+      const history = getList('history').filter(h => h.url !== url);
+      history.unshift({ title: title || url, url: url, time: Date.now() });
+      setList('history', history.slice(0, 500));
     }
 
     function loadHistoryView() {
       const container = document.getElementById('history-list');
       if (!container) return;
-      let history = [];
-      try { history = JSON.parse(localStorage.getItem('aether_history') || '[]'); } catch (e) {}
+      const history = getList('history');
       if (history.length === 0) {
         container.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted);">No browsing history yet</div>';
         return;
       }
-      container.innerHTML = history.map((item, idx) => `
-        <div class="list-item">
-          <div class="list-item-content" onclick="location.href='${item.url.replace(/'/g, "\\'")}'">
-            <span class="item-title">${escapeHtml(item.title || item.url)}</span>
-            <span class="item-url">${escapeHtml(item.url)}</span>
-          </div>
-          <button class="item-del-btn" onclick="deleteHistoryItem(${idx})">✕</button>
-        </div>
-      `).join('');
+      container.innerHTML = listHtml('history', history, 'deleteHistoryItem');
     }
 
     function deleteHistoryItem(index) {
-      try {
-        let history = JSON.parse(localStorage.getItem('aether_history') || '[]');
-        history.splice(index, 1);
-        localStorage.setItem('aether_history', JSON.stringify(history));
-        loadHistoryView();
-      } catch (e) {}
+      const history = getList('history');
+      history.splice(index, 1);
+      setList('history', history);
+      loadHistoryView();
+      filterHistory();
     }
 
     function clearAllHistory() {
-      if (confirm('Clear all browsing history and cookies?')) {
-        localStorage.removeItem('aether_history');
-        loadHistoryView();
-        if (window.AetherAndroid && AetherAndroid.showToast) {
-          AetherAndroid.showToast('Browsing history cleared');
-        }
-      }
+      if (!confirm('Clear browsing history, cookies and cached files? You will be signed out of websites.')) return;
+      localStorage.removeItem('aether_history');
+      setList('history', []);
+      if (bridge && bridge.clearBrowsingData) bridge.clearBrowsingData();
+      loadHistoryView();
+      if (bridge) bridge.showToast('Browsing data cleared');
     }
 
     function filterHistory() {
@@ -2317,46 +1978,23 @@
 
     function addBookmarkItem(title, url) {
       if (!url) return;
-      try {
-        let bookmarks = JSON.parse(localStorage.getItem('aether_bookmarks') || '[]');
-        bookmarks.unshift({ title: title || url, url: url });
-        localStorage.setItem('aether_bookmarks', JSON.stringify(bookmarks));
-        loadBookmarksView();
-      } catch (e) {}
+      setList('bookmarks', [{ title: title || url, url: url }].concat(getList('bookmarks').filter(b => b.url !== url)));
+      loadBookmarksView();
     }
 
     function loadBookmarksView() {
       const container = document.getElementById('bookmarks-list');
       if (!container) return;
-      let bookmarks = [];
-      try { bookmarks = JSON.parse(localStorage.getItem('aether_bookmarks') || '[]'); } catch (e) {}
-      if (bookmarks.length === 0) {
-        bookmarks = [
-          { title: 'Google', url: 'https://www.google.com' },
-          { title: 'YouTube', url: 'https://www.youtube.com' },
-          { title: 'Gemini AI', url: 'https://gemini.google.com' },
-          { title: 'GitHub', url: 'https://github.com' }
-        ];
-        localStorage.setItem('aether_bookmarks', JSON.stringify(bookmarks));
-      }
-      container.innerHTML = bookmarks.map((b, idx) => `
-        <div class="list-item">
-          <div class="list-item-content" onclick="location.href='${b.url.replace(/'/g, "\\'")}'">
-            <span class="item-title">${escapeHtml(b.title || b.url)}</span>
-            <span class="item-url">${escapeHtml(b.url)}</span>
-          </div>
-          <button class="item-del-btn" onclick="deleteBookmarkItem(${idx})">✕</button>
-        </div>
-      `).join('');
+      const bookmarks = getList('bookmarks');
+      container.innerHTML = bookmarks.length ? listHtml('bookmarks', bookmarks, 'deleteBookmarkItem')
+        : '<div style="padding:32px;text-align:center;color:var(--text-muted);">No bookmarks yet. Open a page and tap the star.</div>';
     }
 
     function deleteBookmarkItem(index) {
-      try {
-        let bookmarks = JSON.parse(localStorage.getItem('aether_bookmarks') || '[]');
-        bookmarks.splice(index, 1);
-        localStorage.setItem('aether_bookmarks', JSON.stringify(bookmarks));
-        loadBookmarksView();
-      } catch (e) {}
+      const bookmarks = getList('bookmarks');
+      bookmarks.splice(index, 1);
+      setList('bookmarks', bookmarks);
+      loadBookmarksView();
     }
 
     // 11. CUSTOMIZE & SETTINGS MODAL
@@ -2518,16 +2156,30 @@
       const descEl = document.getElementById('settings-current-engine');
       if (descEl) descEl.textContent = `Default: ${label}`;
 
-      if (window.AetherAndroid && AetherAndroid.getVersionName) {
-        try {
-          const vName = AetherAndroid.getVersionName();
-          const vCode = AetherAndroid.getVersionCode();
-          const verEl = document.getElementById('app-version-label');
-          if (verEl) verEl.textContent = `Version ${vName} (Build ${vCode} — Updated Release)`;
-          const updEl = document.getElementById('app-update-status');
-          if (updEl) updEl.textContent = `Version ${vName} (Build ${vCode}) • Tap to check updates`;
-        } catch(e) {}
+      if (bridge && bridge.getVersionName) document.getElementById('app-version-label').textContent = 'Version ' + bridge.getVersionName();
+    }
+
+    async function checkForUpdates() {
+      const status = document.getElementById('app-update-status');
+      const current = bridge && bridge.getVersionName ? bridge.getVersionName() : '0';
+      status.textContent = 'Checking...';
+      try {
+        const res = await fetch('https://api.github.com/repos/A2004-a/amiyo-browser/releases/latest', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const latest = (await res.json()).tag_name.replace(/^v/, '');
+        const a = latest.split('.').map(Number), b = current.split('.').map(Number);
+        const diff = a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || 0;
+        status.textContent = diff > 0 ? `Version ${latest} is available` : `Version ${current} is the newest`;
+        if (diff > 0 && confirm(`Download AETHER ${latest}?`)) location.href = APK_URL;
+      } catch (e) {
+        status.textContent = 'Could not check. Try again later.';
       }
+    }
+
+    function showShieldsState(on) {
+      document.getElementById('shields-toggle-checkbox').checked = on;
+      document.getElementById('home-shields-badge').textContent = on ? '🛡️ Shields ON' : '⚪ Shields OFF';
+      document.getElementById('shields-status-desc').textContent = on ? 'Blocks known ad and tracker sites' : 'Off';
     }
 
     function toggleShieldsSetting() {
@@ -2535,12 +2187,7 @@
       const isChecked = cb ? !cb.checked : true;
       if (cb) cb.checked = isChecked;
 
-      const badge = document.getElementById('home-shields-badge');
-      if (badge) badge.textContent = isChecked ? '🛡️ Shields ON' : '⚪ Shields OFF';
-
-      const desc = document.getElementById('shields-status-desc');
-      if (desc) desc.textContent = isChecked ? 'Active • High Protection' : 'Disabled';
-
+      showShieldsState(isChecked);
       localStorage.setItem('aether_shields_enabled', isChecked ? 'true' : 'false');
       if (window.AetherAndroid && AetherAndroid.setShieldsEnabled) {
         AetherAndroid.setShieldsEnabled(isChecked);
@@ -2553,23 +2200,19 @@
     // 11. MOBILE ARC/RAYCAST COMMAND PALETTE ENGINE
     const mobileCommands = [
       { id: 'notes-new', title: 'New Note', desc: 'Add note, checklist, or clip', icon: '💡', category: 'Notes', action: () => { navigateTo('#notes'); startNewNoteFocus(); } },
-      { id: 'notes-clip', title: 'Clip Current Page', desc: 'Save page URL & title to notes', icon: '🔗', category: 'Notes', action: () => clipCurrentPageToNotes() },
-      { id: 'notes-export', title: 'Export Notes Backup', desc: 'Download notes as JSON/text file', icon: '📤', category: 'Notes', action: () => exportNotesBackup() },
-      { id: 'vpn-toggle', title: 'Toggle AETHER VPN Tunnel', desc: 'Connect or disconnect secure VPN', icon: '🛡️', category: 'Privacy', action: () => toggleVpnAction() },
-      { id: 'vpn-studio', title: 'Open VPN Studio', desc: 'Switch server node (US, Swiss, Japan)', icon: '🌐', category: 'Privacy', action: () => navigateTo('#vpn') },
-      { id: 'ai-assistant', title: 'Open AETHER Intelligence AI', desc: 'Ask questions or summarize page', icon: '✨', category: 'AI', action: () => navigateTo('#ai') },
-      { id: 'reader-mode', title: 'Open Distraction-Free Reader Mode', desc: 'Clean article view with font controls', icon: '📖', category: 'View', action: () => navigateTo('#reader') },
-      { id: 'pwd-vault', title: 'Passwords Vault & Generator', desc: 'Generate strong passwords', icon: '🔐', category: 'Security', action: () => navigateTo('#passwords') },
-      { id: 'share-qr', title: 'QR Code Share Sheet', desc: 'Generate scannable QR code for link', icon: '📱', category: 'Share', action: () => navigateTo('#share') },
-      { id: 'network-diag', title: 'Network Latency Diagnostics', desc: 'Measure real-time ping and jitter', icon: '⚡', category: 'System', action: () => navigateTo('#diagnostics') },
+      { id: 'notes-clip', title: 'Clip Last Page', desc: 'Save the last page you opened to notes', icon: '🔗', category: 'Notes', action: () => clipCurrentPageToNotes() },
+      { id: 'notes-export', title: 'Export Notes Backup', desc: 'Send your notes to another app', icon: '📤', category: 'Notes', action: () => exportNotesBackup() },
+      { id: 'pwd-vault', title: 'Password Generator', desc: 'Make a strong random password', icon: '🔐', category: 'Security', action: () => navigateTo('#passwords') },
+      { id: 'share-qr', title: 'QR Code', desc: 'Open a page on another phone', icon: '📱', category: 'Share', action: () => navigateTo('#share') },
+      { id: 'network-diag', title: 'Connection Test', desc: 'Measure the response time', icon: '⚡', category: 'System', action: () => navigateTo('#diagnostics') },
       { id: 'history', title: 'Browsing History', desc: 'Search and clear past visits', icon: '🕒', category: 'History', action: () => navigateTo('#history') },
-      { id: 'bookmarks', title: 'Bookmarks Vault', desc: 'Quick access to saved websites', icon: '⭐', category: 'Bookmarks', action: () => navigateTo('#bookmarks') },
+      { id: 'bookmarks', title: 'Bookmarks', desc: 'Quick access to saved websites', icon: '⭐', category: 'Bookmarks', action: () => navigateTo('#bookmarks') },
       { id: 'downloads', title: 'Open Downloads', desc: 'View downloaded files', icon: '📥', category: 'Tools', action: () => navigateTo('#downloads') },
       { id: 'theme-dark', title: 'Theme: Obsidian Dark', desc: 'Modern dark UI', icon: '🌙', category: 'Theme', action: () => selectTheme('dark') },
       { id: 'theme-amoled', title: 'Theme: Pure AMOLED Black', desc: 'Pitch black theme for OLED battery saving', icon: '🖤', category: 'Theme', action: () => selectTheme('amoled') },
       { id: 'theme-light', title: 'Theme: Clean Light', desc: 'High-contrast light interface', icon: '☀️', category: 'Theme', action: () => selectTheme('light') },
       { id: 'theme-cyber', title: 'Theme: Cyberpunk Cyan', desc: 'Vibrant neon blue accent', icon: '⚡', category: 'Theme', action: () => selectTheme('cyberpunk') },
-      { id: 'shields-toggle', title: 'Toggle AETHER Shields', desc: 'Block trackers, ads, and fingerprinting', icon: '🛡️', category: 'Privacy', action: () => toggleShieldsSetting() },
+      { id: 'shields-toggle', title: 'Toggle AETHER Shields', desc: 'Block known ad and tracker sites', icon: '🛡️', category: 'Privacy', action: () => toggleShieldsSetting() },
       { id: 'clear-data', title: 'Clear Browsing Data', desc: 'Clear cache, cookies, and history', icon: '🧹', category: 'Privacy', action: () => clearAllHistory() }
     ];
 
@@ -2637,6 +2280,21 @@
       if (box) {
         box.style.fontSize = currentReaderFontSize + 'px';
       }
+      let article = null;
+      try { article = bridge && bridge.getReaderArticle ? JSON.parse(bridge.getReaderArticle()) : null; } catch (e) {}
+      if (!article) return;
+      document.getElementById('reader-article-title').textContent = article.title;
+      document.getElementById('reader-article-source').textContent = new URL(article.url).hostname;
+      const words = article.parts.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
+      document.getElementById('reader-reading-time').textContent = `• ${Math.max(1, Math.round(words / 220))} min read`;
+      const body = document.getElementById('reader-article-body');
+      body.textContent = '';
+      article.parts.forEach(p => {
+        const el = document.createElement(p.tag === 'li' ? 'p' : p.tag);
+        el.textContent = (p.tag === 'li' ? '• ' : '') + p.text;
+        if (p.tag === 'pre') el.style.whiteSpace = 'pre-wrap';
+        body.appendChild(el);
+      });
     }
 
     function adjustReaderFont(delta) {
@@ -2678,8 +2336,9 @@
     }
 
     function clipCurrentPageToNotes() {
-      const title = document.title || 'AETHER Web Clip';
-      const url = window.location.href;
+      const page = lastPage();
+      if (!page) { if (bridge) bridge.showToast('Open a page first, then clip it'); return; }
+      const { title, url } = page;
       const notes = getStoredNotes();
       notes.unshift({
         id: 'clip_' + Date.now(),
@@ -2701,32 +2360,12 @@
     }
 
     function exportNotesBackup() {
-      const notes = getStoredNotes();
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(notes, null, 2));
-      const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", `aether_notes_backup_${Date.now()}.json`);
-      document.body.appendChild(downloadAnchor);
-      downloadAnchor.click();
-      downloadAnchor.remove();
-      if (window.AetherAndroid && AetherAndroid.showToast) {
-        AetherAndroid.showToast('Notes backup downloaded');
-      }
-    }
-
-    function quickAiPrompt(promptText) {
-      const input = document.getElementById('ai-input-field');
-      if (input) {
-        input.value = promptText;
-        sendAiMessage();
-      }
-    }
-
-    function clearAiChat() {
-      const chat = document.getElementById('ai-chat-messages');
-      if (chat) {
-        chat.innerHTML = '<div class="ai-msg bot">👋 <strong>Chat cleared.</strong> How can I assist you with your research or browsing?</div>';
-      }
+      const data = JSON.stringify(getStoredNotes(), null, 2);
+      if (bridge && bridge.sharePage) { bridge.sharePage('AETHER Notes backup', data); return; }
+      const link = document.createElement('a');
+      link.href = 'data:text/json;charset=utf-8,' + encodeURIComponent(data);
+      link.download = `aether_notes_backup_${Date.now()}.json`;
+      link.click();
     }
 
     function escapeHtml(str) {
@@ -2744,7 +2383,8 @@
       applyShieldsCardVisibility();
       generatePasswordAction();
       renderHomeNotes();
-      updateVpnDisplay();
+      showShieldsState(bridge && bridge.isShieldsEnabled ? bridge.isShieldsEnabled() : true);
+      if (bridge && bridge.getBlockedCount) document.getElementById('stats-trackers-val').textContent = bridge.getBlockedCount().toLocaleString();
       renderRoute();
     });
   </script>

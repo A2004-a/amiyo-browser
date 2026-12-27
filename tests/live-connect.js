@@ -1,6 +1,7 @@
 /* AI Connections, logins, filter lists, dangerous sites and extensions in the real app. Run with: npm run test:connect */
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os');
 const data = process.env.AETHER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-connect-'));
+fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ shieldsOnLocalSites: true })); // the test pages are local
 const port = process.env.AETHER_MCP_PORT = String(20000 + Math.floor(Math.random() * 20000));
 fs.mkdirSync(path.join(data, 'home'));
 process.env.HOME = path.join(data, 'home'); // "Connect" must never touch the real settings of other tools

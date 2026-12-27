@@ -118,6 +118,15 @@ const api = {
     getCleanUrl: (rawUrl) => ipcRenderer.invoke('nav:get-clean-url', rawUrl)
   },
 
+  // --- Code Tester ---
+  code: {
+    run: (files, previous) => ipcRenderer.invoke('code:run', files, previous),
+    types: () => ipcRenderer.invoke('code:types'),
+    onDialog: (callback) => ipcRenderer.on('code-dialog', (_event, question) => callback(question)),
+    reply: (id, value) => ipcRenderer.invoke('code:reply', id, value),
+    stop: () => ipcRenderer.invoke('code:stop')
+  },
+
   // --- Bookmarks ---
   bookmarks: {
     get: () => ipcRenderer.invoke('bookmarks:get'),

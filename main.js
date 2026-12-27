@@ -70,7 +70,14 @@ function start({ app, BrowserWindow, nativeTheme }) {
     }
   });
 
-  app.whenReady().then(() => {
+  // Self-made certificates are common on local sites. Only one the user accepted is let through.
+app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
+  if (!require('./electron/local-sites').acceptCertificate(url, certificate)) return callback(false);
+  event.preventDefault();
+  callback(true);
+});
+
+app.whenReady().then(() => {
     nativeTheme.themeSource = ['light', 'system'].includes(settings.theme) ? settings.theme : 'dark';
     storageManager.migrateSecrets();
     shieldsController.init(settings);

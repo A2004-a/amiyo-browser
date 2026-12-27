@@ -103,12 +103,24 @@
       `<option value="${e.id}"${e.id === id ? ' selected' : ''}>${e.name}${e.note ? ` (${e.note})` : ''}</option>`).join('')}</optgroup>`).join('');
   }
 
+  // Short ways to type an address on this computer or network: ":3000", "::1", "myserver:8080", "myserver/"
+  function localAddress(text) {
+    if (/^::1$/.test(text)) return '[::1]';
+    const port = /^:(\d{2,5})([/?#].*)?$/.exec(text);
+    if (port) return Number(port[1]) <= 65535 ? `localhost${text}` : null;
+    if (/^[a-z][a-z0-9-]*\/$/i.test(text)) return text;
+    const named = /^([a-z][a-z0-9-]*):(\d{3,5})([/?#].*)?$/i.exec(text);
+    return named && Number(named[2]) <= 65535 && !/^(tel|sms|mailto|callto|fax)$/i.test(named[1]) ? text : null;
+  }
+
   // Shared by the UI and the main process so both agree on "address or search?"
   function isDirectUrl(input) {
     if (!input || typeof input !== 'string') return false;
     const text = input.trim();
     if (!text || /\s/.test(text)) return false;
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return true;
+
+    if (localAddress(text)) return true;
 
     const m = /^([^/?#:]+)(:\d{1,5})?([/?#].*)?$/.exec(text);
     if (!m) return /^\[[0-9a-f:]+\](:\d+)?([/?#].*)?$/i.test(text);
@@ -126,15 +138,21 @@
     return !(parts.length === 2 && !m[2] && !m[3] && fileLike.test(tld));
   }
 
+  // This computer itself, not other machines on the network
+  const isLoopback = host => {
+    const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
+    return h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '0.0.0.0' || /^127\.\d+\.\d+\.\d+$/.test(h);
+  };
+
   const isLocalHost = host => {
     const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
-    return h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.test') || h.endsWith('.internal') ||
-      h === '::1' || /^(127|10)\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h) || /^169\.254\.\d+\.\d+$/.test(h) ||
-      /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(h) || (!!h && !h.includes('.') && !h.includes(':')) || /^f[cd][0-9a-f]{2}:/.test(h);
+    return isLoopback(h) || h.endsWith('.local') || h.endsWith('.test') || h.endsWith('.internal') ||
+      /^10\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h) || /^169\.254\.\d+\.\d+$/.test(h) ||
+      /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(h) || (!!h && !h.includes('.') && !h.includes(':')) || /^(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):/.test(h);
   };
 
   return {
-    ENGINES, SITES, current, matchBang, parseSuggestions, isValidTemplate, isDirectUrl, isLocalHost, optionsHtml, badge,
+    ENGINES, SITES, current, matchBang, parseSuggestions, isValidTemplate, isDirectUrl, isLocalHost, isLoopback, localAddress, optionsHtml, badge,
     get: id => byId.get(String(id || '').toLowerCase()) || null,
     buildUrl: (engine, query) => fill(engine.url, query),
     buildSuggestUrl: (engine, query) => (engine.suggest ? fill(engine.suggest, query) : null)

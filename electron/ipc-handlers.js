@@ -1,6 +1,7 @@
 const { ipcMain, dialog, BrowserWindow, app, session, shell, nativeTheme } = require('electron');
 const windowManager = require('./window-manager');
 const storageManager = require('./storage-manager');
+const codeTester = require('./code-tester');
 const navigationController = require('./navigation-controller');
 const downloadController = require('./download-controller');
 const permissionController = require('./permission-controller');
@@ -248,6 +249,12 @@ function registerIpcHandlers() {
   handle('nav:security-status', (event, url) => {
     return navigationController.getSecurityStatus(url);
   });
+
+  // --- Code Tester ---
+  handle('code:run', (event, files, previous) => codeTester.run(files, previous, event.sender));
+  handle('code:reply', (event, id, value) => codeTester.reply(id, typeof value === 'string' ? value.slice(0, 10000) : value === null ? null : value === true));
+  handle('code:types', () => codeTester.TYPES);
+  handle('code:stop', event => codeTester.stop(event.sender));
 
   // --- Bookmarks ---
   handle('bookmarks:get', () => {

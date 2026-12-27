@@ -13,15 +13,28 @@ const REASONS = {
 };
 
 /** Script that draws the error message. All values are set as text, never as HTML. */
-function errorPageScript({ url, code, description }) {
+function errorPageScript({ url, code, description, local, waiting, badCertificate, other }) {
   let host = url;
   try { host = new URL(url).host || url; } catch (e) {}
   const insecure = code <= -200 && code > -300;
-  const [title, advice] = REASONS[String(code)] || (insecure
+  let [title, advice] = REASONS[String(code)] || (insecure
     ? ['This connection is not private', 'The site\'s security certificate is not valid, so someone could read what you send. AETHER did not open it.']
     : ['This page could not be opened', 'Check your connection and try again.']);
-  const data = JSON.stringify({ host, title, advice, detail: `${description || 'ERROR'} (${code})` }).replace(/</g, '\\u003c');
-  return `(() => {
+  let action = null;
+  if (waiting) {
+    [title, advice] = [`Nothing is running at ${host}`, 'Start your local server. This page opens by itself as soon as it answers.'];
+  } else if (local && code === -102) {
+    advice = 'Check that the program on that device is running and that the port is right.';
+  } else if (badCertificate) {
+    [title, advice] = ['This certificate is not trusted', 'That is normal for a certificate you made yourself. Open it only if you know this site: it is on your computer or local network.'];
+    action = { answer: 'trust', label: 'Open anyway' };
+  } else if (other) {
+    const wanted = other.split(':')[0];
+    [title, advice] = [`This site may need ${wanted}://`, `It answered, but not in the way ${url.split(':')[0]}:// expects.`];
+    action = { answer: 'other', label: `Open with ${wanted}://` };
+  }
+  const data = JSON.stringify({ host, action, title, advice, detail: `${description || 'ERROR'} (${code})` }).replace(/</g, '\\u003c');
+  return `new Promise(resolve => {
     const d = ${data};
     const el = (tag, text, css, parent) => { const n = document.createElement(tag); n.textContent = text; n.style.cssText = css; parent.append(n); return n; };
     document.title = d.title;
@@ -34,8 +47,13 @@ function errorPageScript({ url, code, description }) {
     el('p', d.advice, 'margin:0 0 24px', box);
     const b = el('button', 'Try again', 'font:inherit;font-weight:600;padding:9px 20px;border:0;border-radius:8px;background:#0E8FA8;color:#fff;cursor:pointer', box);
     b.onclick = () => location.reload();
+    if (d.action) {
+      const a = el('button', d.action.label, 'font:inherit;padding:8px 18px;margin-left:10px;border:1px solid currentColor;border-radius:8px;background:none;color:inherit;cursor:pointer', box);
+      a.onclick = () => resolve(d.action.answer);
+    }
     el('p', d.detail, 'margin:24px 0 0;font-size:12px;opacity:.6', box);
-  })()`;
+    if (!d.action) resolve('');
+  })`;
 }
 
 /** Warning for a known phishing or malware site. Resolves to 'back' or 'open'. */
