@@ -17,16 +17,16 @@
 
 ## Download
 
-| System | Version | File |
-| --- | --- | --- |
-| **Mac, Apple chip** (M1 or later) | 2.1.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.1.0/AETHER-Browser-2.1.0-mac-arm64.dmg) |
-| **Mac, Intel** | 2.1.0 | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/download/v2.1.0/AETHER-Browser-2.1.0-mac-x64.dmg) (not yet tested on an Intel Mac) |
-| **Windows** (64-bit) | 1.3.0 | [Installer](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-1.3.0-x64.exe) or [portable .zip](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-Setup-1.3.0-x64.zip) |
-| **Linux** (64-bit) | 0.1.0 | [AppImage](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.AppImage), [.deb](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.deb) or [.tar.gz](https://github.com/A2004-a/amiyo-browser/releases/download/v0.1.0/AETHER-Browser-0.1.0-linux-x64.tar.gz) |
-| **Android** | 1.3.0 | [Download .apk](https://github.com/A2004-a/amiyo-browser/releases/download/v1.3.0/AETHER-Browser-v1.3.0-Android.apk) |
-| **iPhone and iPad** | Source only | [Setup guide](ios/README.md) |
+| System | File |
+| --- | --- |
+| **Mac, Apple chip** (M1 or later) | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-mac-arm64.dmg) |
+| **Mac, Intel** | [Download .dmg](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-mac-x64.dmg) |
+| **Windows** 10 or 11 (64-bit) | [Installer](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-windows-x64-setup.exe) or [.zip](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-windows-x64.zip) |
+| **Linux** (64-bit) | [.deb](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-linux-x64.deb), [AppImage](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-linux-x64.AppImage) or [.tar.gz](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-linux-x64.tar.gz) |
+| **Android** 7 or later | [Download .apk](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-android.apk) |
+| **iPhone and iPad** (iOS 15 or later) | [Unsigned .ipa](https://github.com/A2004-a/amiyo-browser/releases/latest/download/AETHER-Browser-ios-unsigned.ipa), see the [setup guide](ios/README.md) |
 
-This page describes version 2.1.0. The older Windows, Linux and Android versions do not have all of these features.
+These links always give you the [newest release](https://github.com/A2004-a/amiyo-browser/releases/latest). The features below are for Mac, Windows and Linux. The phone apps are simpler.
 
 ### Install on a Mac
 
@@ -35,6 +35,12 @@ Needs macOS 13 or later.
 1. Open the `.dmg` and drag AETHER Browser to Applications.
 2. Open it. macOS blocks it the first time, because the app is not signed with an Apple certificate.
 3. Go to **System Settings > Privacy & Security** and click **Open Anyway**.
+
+### Install on other systems
+
+- **Windows:** the app is not signed, so SmartScreen may warn you. Click **More info**, then **Run anyway**.
+- **Linux:** on Ubuntu and Debian use the `.deb`. Newer Ubuntu versions can stop the AppImage from starting.
+- **Android:** allow your browser to install apps when Android asks. If you have version 1.3.0 or older, remove it first, because it was signed with a different key. This deletes its notes, so copy the ones you want to keep first.
 
 ## Features
 
@@ -75,6 +81,24 @@ Then ask it something like:
 > Open localhost:3000 in AETHER, fill in the sign-up form and tell me about any console errors.
 
 This is off by default and works only on your computer. AI tools get their own tabs with separate storage, and can't see your other tabs unless you share one. Read the [full guide](docs/connect-ai-tools.md) before you share a tab you are signed in to.
+
+## Test your code
+
+Type `aether://code` in the address bar to open the **Code Tester**. Write HTML, CSS and JavaScript on the left, or open files or a folder, and see the page run on the right. Click an error in the console to go to its line.
+
+Your projects are kept in AETHER on this computer. Opening files makes a copy, so use **Save** to download your changes. A project can hold 200 files and 5 MB. For a larger site, show its folder as described next.
+
+## Work on a local site
+
+Type `:3000` in the address bar to open `localhost:3000`. If your server is not running yet, the page opens by itself when it starts.
+
+To show a folder of web files, run this in the AETHER source folder:
+
+```bash
+npm run serve -- path/to/folder
+```
+
+Pages reload when you save a file. If port 3000 is in use, the next free one is chosen. Only your computer can open the site, unless you add `--lan`.
 
 ## Keyboard shortcuts
 
@@ -117,9 +141,13 @@ npm start
 | `npm run test:connect` | Tests the AI connection |
 | `npm run test:features` | Tests downloads, tabs, permissions and other features |
 | `npm run test:restore` | Crashes the app and checks that tabs come back |
+| `npm run test:code` | Tests the Code Tester in the real app |
+| `npm run test:local` | Tests sites running on your own computer |
+| `npm run test:android` | Tests the Android home page |
 | `npm run dist:mac` | Builds the Mac installers into `dist/` |
 | `npm run dist:win` | Builds for Windows |
 | `npm run dist:linux` | Builds for Linux |
+| `npm run dist:ios` | Builds the unsigned iPhone app (needs a Mac with Xcode 16 or later) |
 
 ### How the code is organised
 
@@ -144,6 +172,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 ## Known limits
 
 - Updates are installed by hand. AETHER tells you when there is a new version.
+- On Linux, saving passwords needs a password store such as GNOME Keyring or KWallet. Without one, AETHER does not save them.
 - On a Mac, macOS may ask for your login password once after an update, when AETHER opens your saved logins.
 
 ## Contributing
