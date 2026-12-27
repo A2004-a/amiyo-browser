@@ -2148,7 +2148,16 @@ const App = {
 
     document.getElementById('pw-add-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      await IpcClient.savePassword(Object.fromEntries(new FormData(e.target)));
+      const result = await IpcClient.savePassword(Object.fromEntries(new FormData(e.target)));
+      document.getElementById('pw-problem')?.remove();
+      if (result?.error) {
+        const note = document.createElement('p');
+        Object.assign(note, { id: 'pw-problem', textContent: result.error });
+        note.setAttribute('role', 'alert');
+        note.style.cssText = 'color:var(--danger);font-size:13px;margin:8px 0;';
+        e.target.after(note);
+        return;
+      }
       e.target.reset();
       passwords = await IpcClient.getPasswords();
       renderTable();

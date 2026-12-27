@@ -55,6 +55,7 @@ class LoginController {
     if (settings.offerPasswords === false || (settings.neverSavePasswords || []).includes(host)) return;
     const known = this.saved(url).find(p => p.username === username);
     if (!username) return;
+    if (process.platform === 'linux' && storageManager.cannotKeepSecrets()) return; // nowhere safe to keep it
     // A login that leaves the password field on screen most likely failed
     const attempt = tab.loginAttempt = {};
     let gone = false;
@@ -80,7 +81,7 @@ class LoginController {
     const offer = this.offers.get(id);
     this.offers.delete(id);
     if (!offer) return false;
-    if (answer === 'save') return !!storageManager.savePassword(offer.entry);
+    if (answer === 'save') { const saved = storageManager.savePassword(offer.entry); return !!saved && !saved.error; }
     if (answer === 'never') storageManager.saveSettings({ neverSavePasswords: [...new Set([...(storageManager.getSettings().neverSavePasswords || []), offer.host])] });
     return true;
   }

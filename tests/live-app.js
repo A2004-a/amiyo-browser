@@ -83,9 +83,11 @@ app.whenReady().then(async()=>{try{
   ok('site permission saved',await until(()=>js(`IpcClient.getPermissions().then(p=>p['${base}']?.camera===false)`)));await js('App.closeModal()');
   await js('App.openPasswordsVault()');await sleep(400);
   await js(`(()=>{const f=document.getElementById('pw-add-form');f.url.value='example.com';f.username.value='test';f.password.value='s3cret-test';f.requestSubmit()})()`);
-  ok('password add',await until(()=>js('document.getElementById("pw-tbody").textContent.includes("example.com")')));await snap('09-passwords');await js('App.closeModal()');
+  const store=require(path.join(appdir,'electron/storage-manager.js'));
+  if(store.cannotKeepSecrets())ok('password refused without a password store',await until(()=>js('document.getElementById("pw-problem")?.textContent.includes("no password store")')));
+  else ok('password add',await until(()=>js('document.getElementById("pw-tbody").textContent.includes("example.com")')));await snap('09-passwords');await js('App.closeModal()');
   const raw=fs.readdirSync(process.env.AETHER_DATA_DIR).filter(f=>f.endsWith('.json')).map(f=>fs.readFileSync(path.join(process.env.AETHER_DATA_DIR,f),'utf8')).join('');
-  ok('password encrypted on disk',!raw.includes('s3cret-test'));
+  ok('password never plain on disk',!raw.includes('s3cret-test'));
   // view source
   await js(`IpcClient.createTab('view-source:${base}/two')`);
   ok('view source',await until(()=>js('document.querySelector("#view-source-pre")?.textContent.includes("<title>Two</title>")')));
@@ -96,8 +98,8 @@ app.whenReady().then(async()=>{try{
   console.log('sections',secs.join());
   await js('CommandPalette.toggle(true)');await sleep(200);await snap('12-palette');await js('CommandPalette.close()');
   // keyboard
-  const before=tc.tabs.length;w.webContents.sendInputEvent({type:'keyDown',keyCode:'t',modifiers:['meta']});
-  ok('Cmd+T',await until(()=>tc.tabs.length===before+1));
+  const before=tc.tabs.length;w.webContents.sendInputEvent({type:'keyDown',keyCode:'t',modifiers:[process.platform==='darwin'?'meta':'control']});
+  ok('new tab shortcut',await until(()=>tc.tabs.length===before+1));
   await js('App.toggleChromeMenu()');await sleep(400);await snap('13-menu');await js('App.closeChromeMenu()');
   tc.navigateTab(tc.activeTabId,base+'/two');await until(()=>T().title==='Two');const n1=tc.tabs.length;tc.closeTab(tc.activeTabId);ok('close tab',tc.tabs.length===n1-1);
   tc.restoreClosedTab();ok('reopen closed tab',await until(()=>tc.tabs.length===n1&&T().title==='Two'),tc.tabs.length+' '+T().title);

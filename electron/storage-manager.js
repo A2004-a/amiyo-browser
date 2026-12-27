@@ -323,6 +323,11 @@ class StorageManager {
     }
   }
 
+  // Some Linux systems have no password store. Secrets are then never written, rather than saved as plain text.
+  cannotKeepSecrets() {
+    return !!safeStorage && !this.canEncrypt();
+  }
+
   encrypt(text) {
     return safeStorage.encryptString(String(text)).toString('base64');
   }
@@ -355,7 +360,8 @@ class StorageManager {
   // --- Settings ---
   getSettings() {
     const { aiApiKeyEnc, ...settings } = this.cache.settings;
-    settings.aiApiKeySaved = !!(settings.aiApiKey || aiApiKeyEnc);
+    settings.aiApiKeySaved = !!(settings.aiApiKey || aiApiKeyEnc || this._apiKey);
+    settings.aiApiKeyTemporary = !!this._apiKey && !settings.aiApiKey && !aiApiKeyEnc; // until AETHER closes
     if (!settings.downloadPath) {
       try {
         if (app && typeof app.getPath === 'function') {
@@ -371,9 +377,9 @@ class StorageManager {
 
   getApiKey() {
     const { aiApiKey, aiApiKeyEnc } = this.cache.settings;
-    if (aiApiKey || !aiApiKeyEnc) return aiApiKey || '';
-    if (!this._apiKey) this._apiKey = this.decrypt(aiApiKeyEnc);
-    return this._apiKey;
+    if (aiApiKey) return aiApiKey;
+    if (!this._apiKey && aiApiKeyEnc) this._apiKey = this.decrypt(aiApiKeyEnc);
+    return this._apiKey || '';
   }
 
   saveSettings(newSettings) {
@@ -382,9 +388,14 @@ class StorageManager {
     }
     const merged = { ...this.cache.settings, ...newSettings };
     delete merged.aiApiKeySaved;
+    delete merged.aiApiKeyTemporary;
     if (newSettings && newSettings[SECRET_SETTING] !== undefined) {
       delete merged.aiApiKeyEnc;
       this._apiKey = undefined;
+      if (newSettings[SECRET_SETTING] && this.cannotKeepSecrets()) {
+        this._apiKey = newSettings[SECRET_SETTING];
+        delete merged[SECRET_SETTING];
+      }
     }
     if (merged[SECRET_SETTING] && this.canEncrypt()) {
       this._apiKey = merged[SECRET_SETTING];
@@ -652,6 +663,7 @@ class StorageManager {
   savePassword(entry) {
     const site = entry?.site || entry?.url;
     if (!entry || !site || !entry.username) return null;
+    if (entry.password && this.cannotKeepSecrets()) return { error: 'This computer has no password store, so AETHER cannot keep passwords safely. Install and unlock GNOME Keyring or KWallet, then restart AETHER.' };
     const passwords = this.cache.passwords || [];
     const existingIdx = passwords.findIndex(p => (p.site === site || p.url === site) && p.username === entry.username);
     const item = {

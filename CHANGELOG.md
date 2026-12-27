@@ -12,6 +12,7 @@ All notable changes to AETHER Browser will be documented in this file.
 ### Mac, Windows and Linux
 - **Fixed: QR codes could not be scanned.** They now can, also for long addresses.
 - The download page in Settings pointed to version 0.1.0.
+- **Fixed on Linux: passwords could be saved as plain text** on computers without a password store such as GNOME Keyring. AETHER now refuses and explains why. If this applies to you, delete those passwords and change them on their sites.
 
 ### Sites on your own computer
 - **Opens by itself.** If nothing is running at a localhost address, AETHER waits and opens the page once your server starts.

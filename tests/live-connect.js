@@ -180,6 +180,13 @@ app.whenReady().then(async () => { try {
   ok('fills when asked', await until(() => P('document.querySelector("[name=u]").value+"|"+document.querySelector("[name=p]").value', lt).then(v => v === 'sam@example.test|s3cret pass')));
   const other = require('../electron/login-controller');
   ok('only on the same site, never over http', other.saved(base + '/').length === 1 && !other.saved('https://127.0.0.1.evil.test/').length && !(store.savePassword({ site: 'https://bank.example', username: 'a', password: 'b' }) && other.saved('http://bank.example/').length) && other.saved('https://www.bank.example/x').length === 1);
+  {
+    const real = store.canEncrypt; store.canEncrypt = () => false; // a Linux computer without a password store
+    const saved = store.savePassword({ site: 'https://plain.test', username: 'a', password: 'PLAIN-SECRET' }); store.saveSettings({ aiApiKey: 'PLAIN-SECRET' });
+    const disk = fs.readdirSync(data).filter(f => f.endsWith('.json')).map(f => fs.readFileSync(path.join(data, f), 'utf8')).join('');
+    ok('without a password store nothing secret is written', !!saved.error && !disk.includes('PLAIN-SECRET') && !store.getPasswords().some(p => p.site === 'https://plain.test') && store.getApiKey() === 'PLAIN-SECRET' && store.getSettings().aiApiKeyTemporary, JSON.stringify([saved, disk.includes('PLAIN-SECRET'), store.getApiKey(), store.getSettings().aiApiKeyTemporary]));
+    store.canEncrypt = real; store.saveSettings({ aiApiKey: '' });
+  }
 
   // --- dangerous sites and filter lists ---
   const dt = tc.createTab(`http://bad.localhost:${srv.address().port}/`, { active: true });

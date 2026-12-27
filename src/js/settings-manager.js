@@ -997,6 +997,7 @@ const SettingsManager = {
     if (aiApiKeyInput) {
       aiApiKeyInput.addEventListener('change', async (e) => {
         State.settings = await IpcClient.saveSettings({ aiApiKey: e.target.value.trim() });
+        if (State.settings.aiApiKeyTemporary) aiApiKeyInput.closest('.settings-card').querySelector('.settings-card-desc').textContent = 'This computer has no password store, so the key is kept only until you close AETHER.';
       });
     }
 
