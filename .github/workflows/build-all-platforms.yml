@@ -177,6 +177,7 @@ jobs:
       - name: Build the unsigned app
         run: sh scripts/build-ios.sh
       - name: Start it on an iPhone simulator
+        timeout-minutes: 25 # normally 6 to 12; the simulator sometimes hangs
         run: sh scripts/test-ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
